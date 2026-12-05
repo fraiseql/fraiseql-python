@@ -4,6 +4,7 @@ import inspect
 import json
 import logging
 from collections.abc import Awaitable, Callable
+from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
@@ -26,6 +27,7 @@ from pydantic import BaseModel, field_validator
 
 from fraiseql.analysis.query_analyzer import QueryAnalyzer
 from fraiseql.auth.base import AuthProvider
+from fraiseql.core.exact_json import dumps_exact, loads_exact
 from fraiseql.core.field_resolvers import operation_selects_field_resolver
 from fraiseql.core.graphql_parser import RustGraphQLParser
 from fraiseql.core.rust_pipeline import RustResponseBytes
@@ -817,7 +819,8 @@ def _build_field_selections_recursive(
 # Vec<String>. Anything else (fraiseql typed objects, RustResponseBytes, ...) cannot be
 # merged in Rust and is passed through unchanged so build_multi_field_response's FFI type
 # check rejects it, triggering the graphql-core fallback (the pre-#448 behaviour).
-_JSON_NATIVE_ROW_TYPES = (dict, list, str, int, float, bool)
+# A Decimal is a JSON number a float can't hold, from loads_exact (#613).
+_JSON_NATIVE_ROW_TYPES = (dict, list, str, int, float, bool, Decimal)
 
 
 def _encode_field_row(value: Any) -> Any:
@@ -828,7 +831,7 @@ def _encode_field_row(value: Any) -> Any:
     fails at the FFI boundary and the caller falls back to graphql-core execution.
     """
     if value is None or isinstance(value, _JSON_NATIVE_ROW_TYPES):
-        return json.dumps(value)
+        return dumps_exact(value)
     return value
 
 
@@ -1058,7 +1061,7 @@ async def execute_multi_field_query(
             # If result is RustResponseBytes, extract the raw data
             if isinstance(result, RustResponseBytes):
                 # Parse the RustResponseBytes to get the actual data
-                result_json = json.loads(bytes(result))
+                result_json = loads_exact(bytes(result))
                 # Extract just the field data (not the GraphQL wrapper)
                 if "data" in result_json and field_name in result_json["data"]:
                     result = result_json["data"][field_name]
