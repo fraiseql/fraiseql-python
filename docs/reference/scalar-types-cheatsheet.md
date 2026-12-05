@@ -37,6 +37,15 @@ mappings, and examples. Custom scalars are importable from `fraiseql.types`
 | `int` | BIGINT | ±9.2 quintillion | Large numbers | `9223372036854775807` |
 | `float` | DOUBLE PRECISION | IEEE 754 | Approximate decimals | `3.14159` |
 | `Decimal` | NUMERIC | Arbitrary | Money, precise | `"99.99"` |
+| `Money` | NUMERIC(19,4) | 15 + 4 digits | Amounts; more than 4 decimals rejected | `"123.45"` |
+| `Percentage` | NUMERIC(5,2) | 0.00–100.00 | Rates | `"25.5"` |
+| `ExchangeRate` | NUMERIC(20,8) | Positive, 12 + 8 digits | Currency rates | `"1.23456789"` |
+| `Latitude` / `Longitude` | NUMERIC | ±90 / ±180, 8 decimals | Coordinates | `"40.7128"` |
+
+The number-like scalars hold their value as text and filter with `DecimalFilter`,
+which compares as numbers (`9 < 10 < 100`), not as text. `Money`, `Percentage` and
+`ExchangeRate` reject a value with more decimal places than they hold instead of
+rounding it.
 
 ## Date & Time Types
 
@@ -90,7 +99,8 @@ ID / UUID    → UUID
 ## Domain Scalars
 
 Beyond the core scalars above, FraiseQL ships a large set of validated domain
-scalars, all importable from `fraiseql.types`. Each stores as a TEXT-family
+scalars, all importable from `fraiseql.types`; every one works as an output field,
+an optional or list field, an input field, an argument and a where filter. Each stores as a TEXT-family
 PostgreSQL column with validation enforced at the GraphQL boundary. A selection:
 
 | Category | Scalars |
