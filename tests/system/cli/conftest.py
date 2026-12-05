@@ -1,5 +1,6 @@
 """Shared fixtures for CLI tests."""
 
+import os
 import tempfile
 from collections.abc import Generator
 from pathlib import Path
@@ -21,6 +22,22 @@ def clear_registry() -> None:
 
     # Clear after test
     registry.clear()
+
+
+@pytest.fixture(autouse=True)
+def _restore_environ() -> Generator[None]:
+    """Restore os.environ after each test.
+
+    `fraiseql check` imports the generated src/main.py, whose load_dotenv()
+    writes the project's .env (FRAISEQL_DATABASE_URL among it) into the real
+    process environment, where later tests on the same worker read it.
+    """
+    saved = os.environ.copy()
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
 
 
 @pytest.fixture
