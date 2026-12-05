@@ -449,6 +449,8 @@ sorts first.
   dimension on its `GROUP BY` expression, a measure on its aggregate.
 - A column whose type has no ordering (`json`, `point`) cannot be sorted. To keep a
   view's sort on the JSONB document, register it with `order_by_columns=False`.
+  `where` still compares the column, so `paginate()` cursors on such a view can
+  skip or repeat rows when the two orders differ.
 
 ## Multi-Tenancy
 
