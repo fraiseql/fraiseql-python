@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrading
+
+- **`order_by` now sorts a registered column on the column** (#609). If a view is
+  registered with `register_type_for_view(..., table_columns=...)` or
+  `@hybrid_type(regular_columns=...)`, a top-level field named like one of those
+  columns sorts on `t."col"`. Check every registration: a name in `table_columns`
+  that is not a sortable SQL column of the view (a key that exists only in the
+  JSONB document, or a `json`/`point` column) now fails the query or sorts
+  differently. Fix the registration, or pass `order_by_columns=False` to
+  `register_type_for_view` to keep that view's sort on the JSONB document.
+
+### Added
+
+- **`register_type_for_view(..., order_by_columns=False)`** keeps `order_by` on the
+  JSONB document for a view whose columns deliberately differ from its JSONB keys.
+  `where` is not affected, so `paginate()` cursors on such a view compare the
+  column while the page sorts on JSONB; keep the default where you paginate.
+
+### Changed
+
+- **`order_by` sorts a registered column on the column, as `where` filters it**
+  (#609). `where` compared a top-level field registered in `table_columns` against
+  its SQL column, but `order_by` sorted the same field on the JSONB document unless
+  the call also passed it in `native_dimensions`. A field with its own column now
+  sorts on `t."col"` in a non-aggregated `find()`, so keyset pagination over it is
+  consistent.
+
+  **This changes the order of existing queries** wherever the column and its JSONB
+  value sort differently: the sort follows the column's type (an `inet` column sorts
+  `10.0.0.9` before `10.0.0.10`; a `numeric` serialised as a string sorts
+  numerically), its collation, and SQL NULL placement (NULLs last ascending; a JSON
+  `null` sorted first). A sort on a registered column absent from the JSONB document
+  used to sort on a missing key, so it now orders rows where it had no effect.
+  A collated sort (an explicit collation, or `default_string_collation` on a
+  `str` field) keeps its JSONB text sort, since the column may not be text.
+  Aggregated queries are unchanged.
+
+### Fixed
+
+- **An aggregated `find()` sorts on a JSONB dimension or a measure** (#610).
+  `order_by` rendered its own JSONB extraction (`data -> 'field'`), which an
+  aggregated query neither groups nor aggregates, so PostgreSQL rejected it with
+  `GroupingError`. A sort on a measure did not even reference its aggregate. Each
+  key now sorts on the expression the SELECT list renders for it: a dimension on
+  its `GROUP BY` expression, a measure on its aggregate (`COUNT(*)`, `SUM(...)`).
+  A key the query neither groups nor aggregates is dropped, as the partial-period
+  `UNION` path already did. A JSONB dimension sorts as text, as it is grouped.
+  An aggregation alias written in camelCase (`totalCount`) matches its
+  snake_cased sort key.
+
 ## [1.31.2] - 2026-11-05
 
 ### Changed

@@ -70,6 +70,7 @@ total = await db.count("v_user")
 ```
 
 **Parameters**:
+
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | pool | AsyncConnectionPool | Yes | psycopg connection pool |
@@ -423,6 +424,33 @@ await db.find("v_order", order_by=[{"status": "ASC"}, {"total_amount": "DESC"}])
 # Nested field
 await db.find("v_order", order_by={"customer.name": "ASC"})
 ```
+
+A field is sorted on the JSONB document unless it is a column of the view. When the
+view is registered with its columns, a top-level field named like one of them sorts on
+that column, the same column `where` compares:
+
+```python
+register_type_for_view(
+    "v_host", Host, table_columns={"id", "ip_address", "data"}, has_jsonb_data=True
+)
+
+# ORDER BY t."ip_address": inet order, 10.0.0.9 before 10.0.0.10
+await db.find("v_host", order_by={"ip_address": "ASC"})
+```
+
+The sort then follows the column's type (`inet`, `numeric`, `date`, `ltree`...), its
+collation, and SQL NULL placement: NULLs sort last ascending, where a JSON `null`
+sorts first.
+
+- A sort with a collation, including the one `default_string_collation` gives every
+  `str` field, asks for a text sort, so that field keeps sorting on the JSONB text.
+  The column may not be text (`COLLATE` on an `inet` column is an error).
+- An aggregated query (`group_by`) sorts each key on the expression it selects: a
+  dimension on its `GROUP BY` expression, a measure on its aggregate.
+- A column whose type has no ordering (`json`, `point`) cannot be sorted. To keep a
+  view's sort on the JSONB document, register it with `order_by_columns=False`.
+  `where` still compares the column, so `paginate()` cursors on such a view can
+  skip or repeat rows when the two orders differ.
 
 ## Multi-Tenancy
 
