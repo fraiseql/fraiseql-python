@@ -808,7 +808,19 @@ def _get_filter_type_for_field(
     # First check for FraiseQL scalar types that need restricted filters
     # Import at runtime to avoid circular imports
     try:
-        from fraiseql.types import CIDR, DateTime, IpAddress, LTree, MacAddress
+        from fraiseql.types import (
+            CIDR,
+            Date,
+            DateTime,
+            ExchangeRate,
+            IpAddress,
+            Latitude,
+            Longitude,
+            LTree,
+            MacAddress,
+            Money,
+            Percentage,
+        )
         from fraiseql.types.scalars.daterange import DateRangeField
 
         exotic_type_mapping = {
@@ -817,8 +829,17 @@ def _get_filter_type_for_field(
             CIDR: NetworkAddressFilter,
             MacAddress: MacAddressFilter,
             LTree: LTreeFilter,
-            DateTime: DateTimeFilter,  # Use existing DateTimeFilter for FraiseQL DateTime
+            Date: DateFilter,
+            DateTime: DateTimeFilter,
             DateRangeField: DateRangeFilter,
+            # Number-like markers hold their value as text: DecimalFilter parses
+            # each operand to a Decimal, so the JSONB text is cast to numeric
+            # and compared as a number ("9" < "10"), not as text.
+            Money: DecimalFilter,
+            Percentage: DecimalFilter,
+            ExchangeRate: DecimalFilter,
+            Latitude: DecimalFilter,
+            Longitude: DecimalFilter,
         }
 
         # Check if this is one of our exotic scalar types
