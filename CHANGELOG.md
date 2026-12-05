@@ -22,7 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   numerically), its collation, and SQL NULL placement (NULLs last ascending; a JSON
   `null` sorted first). A sort on a registered column absent from the JSONB document
   used to sort on a missing key, so it now orders rows where it had no effect.
-  Aggregated queries are unchanged. Register a view with `order_by_columns=False`
+  A collated sort (an explicit collation, or `default_string_collation` on a
+  `str` field) keeps its JSONB text sort, since the column may not be text.
+  Aggregated queries are unchanged. A column whose type has no ordering (`json`,
+  `point`) cannot be sorted: register such a view with `order_by_columns=False`
   to keep its sort on the JSONB document.
 - **An aggregated `find()` sorts on a JSONB dimension or a measure** (#610).
   `order_by` rendered its own JSONB extraction (`data -> 'field'`), which an
@@ -32,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its `GROUP BY` expression, a measure on its aggregate (`COUNT(*)`, `SUM(...)`).
   A key the query neither groups nor aggregates is dropped, as the partial-period
   `UNION` path already did. A JSONB dimension sorts as text, as it is grouped.
+  An aggregation alias written in camelCase (`totalCount`) matches its
+  snake_cased sort key.
 
 ## [1.31.2] - 2026-11-05
 

@@ -440,9 +440,15 @@ await db.find("v_host", order_by={"ip_address": "ASC"})
 
 The sort then follows the column's type (`inet`, `numeric`, `date`, `ltree`...), its
 collation, and SQL NULL placement: NULLs sort last ascending, where a JSON `null`
-sorts first. Aggregated queries (`group_by`) still sort on the JSONB value, which is
-what they group on. To keep a view's sort on the JSONB document, register it with
-`order_by_columns=False`.
+sorts first.
+
+- A sort with a collation, including the one `default_string_collation` gives every
+  `str` field, asks for a text sort, so that field keeps sorting on the JSONB text.
+  The column may not be text (`COLLATE` on an `inet` column is an error).
+- An aggregated query (`group_by`) sorts each key on the expression it selects: a
+  dimension on its `GROUP BY` expression, a measure on its aggregate.
+- A column whose type has no ordering (`json`, `point`) cannot be sorted. To keep a
+  view's sort on the JSONB document, register it with `order_by_columns=False`.
 
 ## Multi-Tenancy
 

@@ -790,7 +790,7 @@ def _build_coarse_branch(
     return Composed(branch_parts), []
 
 
-def _aggregated_order_sql(order_by: Any, projected: Mapping[str, Any]) -> Composed | None:
+def _aggregated_order_sql(order_by: Any, projected: list[tuple[str, Any]]) -> Composed | None:
     """Render ``ORDER BY`` for an aggregated query from its SELECT list (#610).
 
     PostgreSQL sorts an aggregated query only on a grouped expression, an
@@ -800,6 +800,10 @@ def _aggregated_order_sql(order_by: Any, projected: Mapping[str, Any]) -> Compos
     sorted and is dropped, as the partial-period UNION path drops it
     (``_union_order_terms``, #468).
 
+    *projected* is the SELECT list's ``(key, expression)`` entries. A sort key
+    arrives snake_cased, so a key is also matched by its snake_case spelling:
+    an aggregation alias ``totalCount`` is sorted as ``total_count``.
+
     A collation is applied to the parenthesised expression: ``COLLATE`` binds
     tighter than ``->>``.
 
@@ -808,9 +812,15 @@ def _aggregated_order_sql(order_by: Any, projected: Mapping[str, Any]) -> Compos
     """
     from psycopg.sql import SQL
 
+    from fraiseql.utils.casing import to_snake_case
+
+    by_key = dict(projected)
+    for key, expr in projected:
+        by_key.setdefault(".".join(to_snake_case(part) for part in key.split(".")), expr)
+
     terms = []
     for instr in getattr(order_by, "instructions", None) or ():
-        expr = projected.get(instr.field)
+        expr = by_key.get(instr.field)
         if expr is None:
             continue
         if instr.collation is not None:
@@ -1305,6 +1315,7 @@ def _sort_native_columns(
     native_dimensions: AbstractSet[str] | None,
     *,
     aggregated: bool = False,
+    order_set: Any = None,
 ) -> set[str] | None:
     """Return the top-level sort fields that are columns of *view_name* (#609).
 
@@ -1320,12 +1331,25 @@ def _sort_native_columns(
       PostgreSQL rejects a sort key that is not the grouped expression;
     - the view was registered with ``order_by_columns=False``.
 
+    A field that an instruction of *order_set* collates is left out too. A
+    collation asks for a text sort, and a registered column need not be text:
+    ``COLLATE`` on an ``inet``, ``numeric`` or ``uuid`` column is an error, and
+    ``default_string_collation`` collates every ``str`` field. Such a field
+    keeps its JSONB text sort. ``native_dimensions`` is an explicit declaration
+    and is kept as given.
+
     Returns None when no field is a column, so the caller renders as before.
     """
     columns = set(native_dimensions or ())
     metadata = _table_metadata.get(view_name) if view_name else None
     if metadata and not aggregated and metadata.get("order_by_columns", True):
-        columns |= set(metadata.get("columns") or ()) - {jsonb_column or "data"}
+        collated = {
+            instr.field
+            for instr in getattr(order_set, "instructions", None) or ()
+            if instr.collation is not None
+        }
+        registered = set(metadata.get("columns") or ()) - {jsonb_column or "data"}
+        columns |= registered - collated
     return columns or None
 
 
@@ -1787,6 +1811,7 @@ class FraiseQLRepository:
                 jsonb_column,
                 kwargs.get("native_dimensions"),
                 aggregated=bool(kwargs.get("group_by")),
+                order_set=order_set,
             )
             column_mapping = _view_column_mapping(view_name) or None
             for instruction in getattr(order_set, "instructions", ()):
@@ -3610,6 +3635,7 @@ class FraiseQLRepository:
         column_mapping: dict[str, str] | None = None,
         view_name: str | None = None,
         flat_view: bool = False,
+        jsonb_column: str | None = None,
     ) -> tuple[Any | None, bool]:
         """Resolve any accepted ``order_by`` shape to SQL, once, for every shape.
 
@@ -3625,10 +3651,17 @@ class FraiseQLRepository:
 
         ``flat_view`` is for a view without a JSONB column: it has no document to
         extract from, so each top-level sort field is one of its columns.
+
+        ``native_columns`` are the declared ``native_dimensions``; the view's
+        registered columns join them here, once the sort is resolved and its
+        collations are known (``_sort_native_columns``).
         """
         order_set = self._resolve_order_by_set(order_by, view_name)
         if order_set is None:
             return None, False
+        native_columns = _sort_native_columns(
+            view_name, jsonb_column, native_columns, order_set=order_set
+        )
 
         if flat_view:
             native_columns = (native_columns or set()) | {
@@ -3717,10 +3750,11 @@ class FraiseQLRepository:
             order_sql, order_needs_alias = self._build_order_by_sql(
                 order_by,
                 table_ref,
-                native_columns=_sort_native_columns(view_name, jsonb_column, native_dimensions),
+                native_columns=native_dimensions or None,
                 column_mapping=native_dimension_mapping,
                 view_name=view_name,
                 flat_view=jsonb_column is None,
+                jsonb_column=jsonb_column,
             )
 
         table_identifier = qualified_identifier(view_name)
@@ -3785,7 +3819,7 @@ class FraiseQLRepository:
 
             if order_by is not None and not isinstance(order_by, str):
                 order_sql = _aggregated_order_sql(
-                    self._resolve_order_by_set(order_by, view_name), dict(entries)
+                    self._resolve_order_by_set(order_by, view_name), entries
                 )
 
             # Assemble SELECT ... FROM

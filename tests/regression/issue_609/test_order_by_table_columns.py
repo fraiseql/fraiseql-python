@@ -20,6 +20,7 @@ from fraiseql.db import (
     _type_registry,
     register_type_for_view,
 )
+from fraiseql.sql.order_by_generator import OrderBy, OrderBySet, OrderDirection
 
 VIEW = "v_609_host"
 COLUMNS = {"id", "ip_address", "data"}
@@ -153,3 +154,59 @@ class TestJsonbKeyCollector:
         )
 
         assert paths == {("data", ("hostname",))}
+
+
+class TestCollatedSort:
+    """A collation asks for a text sort; a registered column may not be text.
+
+    ``COLLATE`` on an ``inet``, ``numeric`` or ``uuid`` column is an error, and
+    ``default_string_collation`` adds one to every ``str`` field. A collated
+    instruction on a column known only from ``table_columns`` keeps the JSONB
+    text sort it had before #609.
+    """
+
+    def test_collated_registered_column_sorts_on_jsonb_text(self) -> None:
+        _register()
+        order_by = OrderBySet([OrderBy("ip_address", collation="C")])
+
+        rendered = _sql(order_by=order_by)
+
+        assert rendered.endswith("ORDER BY (data ->> 'ip_address') COLLATE \"C\" ASC")
+        assert " AS t" not in rendered
+
+    def test_uncollated_key_beside_it_still_sorts_on_the_column(self) -> None:
+        _register()
+        order_by = OrderBySet(
+            [OrderBy("ip_address", collation="C"), OrderBy("id", OrderDirection.DESC)]
+        )
+
+        rendered = _sql(order_by=order_by)
+
+        assert rendered.endswith(
+            'ORDER BY (data ->> \'ip_address\') COLLATE "C" ASC, "t"."id" DESC'
+        )
+
+    def test_declared_native_dimension_keeps_its_collated_column(self) -> None:
+        """native_dimensions is an explicit declaration; its behaviour is unchanged."""
+        _register()
+        order_by = OrderBySet([OrderBy("ip_address", collation="C")])
+
+        rendered = _sql(order_by=order_by, native_dimensions={"ip_address"})
+
+        assert rendered.endswith('ORDER BY "t"."ip_address" COLLATE "C" ASC')
+
+    def test_helper_leaves_out_collated_fields(self) -> None:
+        _register()
+        order_set = OrderBySet([OrderBy("ip_address", collation="C"), OrderBy("id")])
+
+        assert _sort_native_columns(VIEW, "data", None, order_set=order_set) == {"id"}
+
+    def test_collector_reads_the_collated_field_from_jsonb(self) -> None:
+        _register()
+        repo = FraiseQLRepository(MagicMock())
+
+        paths = repo._jsonb_key_paths(
+            VIEW, "data", {"order_by": OrderBySet([OrderBy("ip_address", collation="C")])}
+        )
+
+        assert paths == {("data", ("ip_address",))}

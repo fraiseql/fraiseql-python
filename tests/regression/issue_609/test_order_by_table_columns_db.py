@@ -117,6 +117,27 @@ class TestFindSortsOnTheColumn:
 
 
 @pytest.mark.usefixtures("test_schema")
+class TestCollatedSort:
+    """``default_string_collation`` collates every ``str`` field, including one
+    backed by an inet column, where ``COLLATE`` is an error. It sorts on the
+    JSONB text instead, as it did before #609."""
+
+    @pytest.mark.asyncio
+    async def test_default_collation_on_an_inet_column(
+        self, class_db_pool, host_view, host_type
+    ) -> None:
+        from fraiseql.fastapi.config import FraiseQLConfig
+
+        _register(host_view, host_type)
+        config = FraiseQLConfig(database_url="postgresql://test/test", default_string_collation="C")
+        repo = FraiseQLRepository(class_db_pool, context={"mode": "development", "config": config})
+
+        result = await repo.find(host_view, order_by=[{"ip_address": "ASC"}])
+
+        assert [row["id"] for row in extract_graphql_data(result, host_view)] == [2, 3, 1]
+
+
+@pytest.mark.usefixtures("test_schema")
 class TestOptOut:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(

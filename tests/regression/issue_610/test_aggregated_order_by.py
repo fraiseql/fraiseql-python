@@ -98,7 +98,33 @@ class TestNativeKeysAreUnchanged:
         assert _order_by(rendered) == '"t"."date" ASC'
         assert _group_by(rendered).startswith('"t"."date"')
 
-    def test_string_order_by_is_unchanged(self) -> None:
-        rendered = _sql(order_by="ip_address DESC")
+    def test_string_order_by_names_a_grouped_column(self) -> None:
+        """A string order_by is a list of columns; a native dimension is one."""
+        rendered = _sql(
+            group_by=["date", "ip_address"],
+            native_dimensions={"date"},
+            order_by="date DESC",
+        )
 
-        assert _order_by(rendered) == '"ip_address" DESC'
+        assert _order_by(rendered) == '"date" DESC'
+        assert _group_by(rendered).startswith('"t"."date"')
+
+
+class TestCamelCaseAlias:
+    """order_by keys are snake_cased; an alias written in camelCase still matches."""
+
+    def test_camel_case_measure_alias(self) -> None:
+        rendered = _sql(
+            aggregations={"totalCount": "COUNT(*)"},
+            order_by=[{"totalCount": "DESC"}],
+        )
+
+        assert _order_by(rendered) == "COUNT(*) DESC"
+
+    def test_camel_case_nested_measure_alias(self) -> None:
+        rendered = _sql(
+            aggregations={"measures.totalCost": "SUM(measures.cost)"},
+            order_by=[{"measures": {"totalCost": "ASC"}}],
+        )
+
+        assert _order_by(rendered) == "SUM((\"data\"->'measures'->>'cost')::numeric) ASC"
