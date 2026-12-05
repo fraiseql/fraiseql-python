@@ -133,8 +133,12 @@ class TestOrderByOnAMappedPath:
         assert 'ORDER BY "t"."date" DESC' in rendered
 
     @pytest.mark.asyncio
-    async def test_unmapped_path_still_sorts_on_jsonb(self) -> None:
-        """Byte-identical to today for anything the mapping does not name."""
+    async def test_unmapped_ungrouped_path_is_not_sorted(self) -> None:
+        """The mapping does not name it and the query does not group it.
+
+        An aggregated query cannot sort on a key it neither groups nor
+        aggregates, so the instruction is dropped (#610).
+        """
         _register("v_467_order_unmapped")
 
         rendered = await _rendered_sql(
@@ -142,7 +146,8 @@ class TestOrderByOnAMappedPath:
             order_by={"dimensions": {"item": {"model": {"name": "asc"}}}},
         )
 
-        assert "-> 'dimensions' -> 'item' -> 'model' -> 'name' ASC" in rendered
+        assert " ORDER BY " not in rendered
+        assert "'name'" not in rendered
 
     @pytest.mark.asyncio
     async def test_mixed_ordering_keeps_each_leg_in_its_own_shape(self) -> None:

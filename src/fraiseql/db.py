@@ -790,6 +790,37 @@ def _build_coarse_branch(
     return Composed(branch_parts), []
 
 
+def _aggregated_order_sql(order_by: Any, projected: Mapping[str, Any]) -> Composed | None:
+    """Render ``ORDER BY`` for an aggregated query from its SELECT list (#610).
+
+    PostgreSQL sorts an aggregated query only on a grouped expression, an
+    aggregate, or an expression built from them. So each instruction sorts on
+    the expression *projected* renders for its key: the GROUP BY expression of
+    a dimension, the aggregate of a measure. A key that is neither cannot be
+    sorted and is dropped, as the partial-period UNION path drops it
+    (``_union_order_terms``, #468).
+
+    A collation is applied to the parenthesised expression: ``COLLATE`` binds
+    tighter than ``->>``.
+
+    Returns:
+        The ``ORDER BY ...`` clause, or None when no instruction is sortable.
+    """
+    from psycopg.sql import SQL
+
+    terms = []
+    for instr in getattr(order_by, "instructions", None) or ():
+        expr = projected.get(instr.field)
+        if expr is None:
+            continue
+        if instr.collation is not None:
+            expr = instr._collated(SQL("({})").format(expr))
+        terms.append(expr + SQL(" ") + instr._direction_sql())
+    if not terms:
+        return None
+    return SQL("ORDER BY ") + SQL(", ").join(terms)
+
+
 def _union_order_terms(
     order_by: Any | None,
     group_by: list[str],
@@ -3680,16 +3711,17 @@ class FraiseQLRepository:
         # Native columns sort on t."col": native_dimensions (#337) and the
         # registered table_columns (#609), and the declared mapping covers deep
         # paths (#467).
-        order_sql, order_needs_alias = self._build_order_by_sql(
-            order_by,
-            table_ref,
-            native_columns=_sort_native_columns(
-                view_name, jsonb_column, native_dimensions, aggregated=bool(group_by)
-            ),
-            column_mapping=native_dimension_mapping,
-            view_name=view_name,
-            flat_view=jsonb_column is None,
-        )
+        # An aggregated query sorts on its SELECT list instead, built below (#610).
+        order_sql, order_needs_alias = None, False
+        if not group_by:
+            order_sql, order_needs_alias = self._build_order_by_sql(
+                order_by,
+                table_ref,
+                native_columns=_sort_native_columns(view_name, jsonb_column, native_dimensions),
+                column_mapping=native_dimension_mapping,
+                view_name=view_name,
+                flat_view=jsonb_column is None,
+            )
 
         table_identifier = qualified_identifier(view_name)
 
@@ -3750,6 +3782,11 @@ class FraiseQLRepository:
 
             # Build nested json_build_object from dot-separated paths
             nested_obj = _build_nested_json_object(entries)
+
+            if order_by is not None and not isinstance(order_by, str):
+                order_sql = _aggregated_order_sql(
+                    self._resolve_order_by_set(order_by, view_name), dict(entries)
+                )
 
             # Assemble SELECT ... FROM
             # Add AS t alias for non-JSONB tables, or JSONB tables with native dims

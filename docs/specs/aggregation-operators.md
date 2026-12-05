@@ -142,6 +142,12 @@ unconditionally to **`GROUP BY`, `WHERE` and `ORDER BY` alike**. Before 1.24.0 t
 mapping reached `GROUP BY` only, so a query could group on the flat column while
 filtering and sorting on the JSONB snapshot — three expressions for one logical field.
 
+An aggregated query sorts each `order_by` key on the expression its SELECT list renders
+for it: a dimension on its `GROUP BY` expression, a measure on its aggregate. A key that
+is neither grouped nor aggregated cannot be sorted in an aggregated query and is dropped,
+on the standard path and on the partial-period `UNION` path alike. A JSONB dimension is
+grouped as text (`->>`), so it sorts as text; declare a native column for a typed sort.
+
 Use `native_dimensions` whenever your view exposes a real SQL column for a grouping key:
 it is the difference between a sequential scan over extracted JSONB text and an
 index-backed `GROUP BY`.

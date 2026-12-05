@@ -353,10 +353,10 @@ class TestNativeDimensionsIntegration:
         assert '"t"."period_date"' in group_clause
         assert '"t"."category_id"' in group_clause
 
-        # ORDER BY: native dim uses column ref, JSONB dim uses extraction
+        # ORDER BY: each key sorts on its GROUP BY expression (#610)
         order_clause = sql_str[order_idx:]
         assert '"t"."period_date"' in order_clause
-        assert "data ->" in order_clause  # subcategory still JSONB
+        assert "\"data\"->'dimensions'->>'subcategory'" in order_clause
 
     def test_backward_compat_no_native_dims(self) -> None:
         """Without native_dimensions, behavior is identical to pre-change."""

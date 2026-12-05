@@ -24,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   used to sort on a missing key, so it now orders rows where it had no effect.
   Aggregated queries are unchanged. Register a view with `order_by_columns=False`
   to keep its sort on the JSONB document.
+- **An aggregated `find()` sorts on a JSONB dimension or a measure** (#610).
+  `order_by` rendered its own JSONB extraction (`data -> 'field'`), which an
+  aggregated query neither groups nor aggregates, so PostgreSQL rejected it with
+  `GroupingError`. A sort on a measure did not even reference its aggregate. Each
+  key now sorts on the expression the SELECT list renders for it: a dimension on
+  its `GROUP BY` expression, a measure on its aggregate (`COUNT(*)`, `SUM(...)`).
+  A key the query neither groups nor aggregates is dropped, as the partial-period
+  `UNION` path already did. A JSONB dimension sorts as text, as it is grouped.
 
 ## [1.31.2] - 2026-11-05
 

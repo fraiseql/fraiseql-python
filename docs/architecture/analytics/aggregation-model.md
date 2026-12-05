@@ -265,17 +265,15 @@ of extracting it from JSONB.
 ### Problem
 
 By default, dimension columns are extracted from JSONB. If `period_date` is
-really a column, that is both slower (the btree index on the column can't be
-used) and, for ordering, incorrect — `ORDER BY "data" -> 'period_date'`
-references the raw `data` column, which is not in `GROUP BY`, and PostgreSQL
-rejects the query:
+really a column, that is slower (the btree index on the column can't be used),
+and the key groups and sorts as text, the type `->>` returns:
 
 ```sql
 -- Default: extracts from JSONB even though period_date is a real column
 SELECT json_build_object('period_date', "data"->>'period_date', ...)
 FROM v_orders_by_period
 GROUP BY "data"->>'period_date'
-ORDER BY "data" -> 'period_date'
+ORDER BY "data"->>'period_date'
 ```
 
 ### Solution
