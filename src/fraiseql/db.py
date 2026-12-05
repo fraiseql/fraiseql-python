@@ -6,6 +6,7 @@ import re
 import types
 import warnings
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import Set as AbstractSet
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC
@@ -1267,6 +1268,36 @@ def _view_column_mapping(view_name: str) -> dict[str, str]:
     }
 
 
+def _sort_native_columns(
+    view_name: str | None,
+    jsonb_column: str | None,
+    native_dimensions: AbstractSet[str] | None,
+    *,
+    aggregated: bool = False,
+) -> set[str] | None:
+    """Return the top-level sort fields that are columns of *view_name* (#609).
+
+    The single source of ``native_columns`` for every ORDER BY consumer: the
+    sort itself, the ``AS t`` alias check and the JSONB-key collector. A field
+    in this set sorts on ``t."col"``, which is the column ``where`` already
+    compares for a field registered in ``table_columns``.
+
+    It is ``native_dimensions`` plus the view's registered ``table_columns``,
+    minus the JSONB column. The registered columns are left out when:
+
+    - the query is aggregated: GROUP BY reads those fields from JSONB, and
+      PostgreSQL rejects a sort key that is not the grouped expression;
+    - the view was registered with ``order_by_columns=False``.
+
+    Returns None when no field is a column, so the caller renders as before.
+    """
+    columns = set(native_dimensions or ())
+    metadata = _table_metadata.get(view_name) if view_name else None
+    if metadata and not aggregated and metadata.get("order_by_columns", True):
+        columns |= set(metadata.get("columns") or ()) - {jsonb_column or "data"}
+    return columns or None
+
+
 def _apply_view_column_mapping(
     clause: WhereClause,
     view_name: str,
@@ -1311,6 +1342,7 @@ def register_type_for_view(
     validate_fk_strict: bool = True,
     aggregation: dict[str, Any] | None = None,
     column_mapping: dict[str, str] | None = None,
+    order_by_columns: bool = True,
 ) -> None:
     """Register a type class for a specific view name with optional metadata.
 
@@ -1320,7 +1352,12 @@ def register_type_for_view(
     Args:
         view_name: The database view name
         type_class: The Python type class decorated with @fraise_type
-        table_columns: Optional set of actual database columns (for hybrid tables)
+        table_columns: Optional set of actual database columns (for hybrid tables).
+            A top-level field named like one of these columns is read from the
+            column, not from the JSONB document: ``where`` compares it and, on
+            a non-aggregated query, ``order_by`` sorts on it, so the sort follows
+            the column's type (``inet``, ``numeric``, ``date``...), its collation
+            and SQL NULL placement.
         has_jsonb_data: Optional flag indicating if table has a JSONB 'data' column
         jsonb_column: Optional name of the JSONB column (defaults to "data")
         fk_relationships: Map GraphQL field name → FK column name.
@@ -1345,6 +1382,10 @@ def register_type_for_view(
             the type. Supersedes ``aggregation["native_dimension_mapping"]``,
             which keeps working and feeds the same resolver; where both declare
             the same path, ``column_mapping`` wins.
+        order_by_columns: If False, ``order_by`` keeps sorting a field on the
+            JSONB document even when ``table_columns`` lists a column of the
+            same name. For a view whose column deliberately holds a different
+            value from its JSONB key. ``where`` is not affected.
         aggregation: Optional aggregation metadata for auto-aggregation.
             Example: {"measures": {"measures.cost": "SUM", "measures.volume": "SUM"},
                       "dimensions": "dimensions",
@@ -1427,6 +1468,7 @@ def register_type_for_view(
             "validate_fk_strict": validate_fk_strict,
             "aggregation": aggregation,
             "column_mapping": column_mapping or {},
+            "order_by_columns": order_by_columns,
         }
         _table_metadata[view_name] = metadata
         logger.debug(
@@ -1709,7 +1751,12 @@ class FraiseQLRepository:
                 order_set = self._resolve_order_by_set(order_by, view_name)
             except Exception:
                 order_set = None
-            native_columns = kwargs.get("native_dimensions") or None
+            native_columns = _sort_native_columns(
+                view_name,
+                jsonb_column,
+                kwargs.get("native_dimensions"),
+                aggregated=bool(kwargs.get("group_by")),
+            )
             column_mapping = _view_column_mapping(view_name) or None
             for instruction in getattr(order_set, "instructions", ()):
                 if instruction._flat_column(native_columns, column_mapping) is not None:
@@ -3630,12 +3677,15 @@ class FraiseQLRepository:
         # Determine table reference for ORDER BY
         # For JSONB tables, use the column name; for non-JSONB tables, use table alias "t"
         table_ref = jsonb_column if jsonb_column is not None else "t"
-        # Pass native_dimensions to ORDER BY so native columns use t."col" (#337),
-        # and the declared mapping so mapped paths do too (#467).
+        # Native columns sort on t."col": native_dimensions (#337) and the
+        # registered table_columns (#609), and the declared mapping covers deep
+        # paths (#467).
         order_sql, order_needs_alias = self._build_order_by_sql(
             order_by,
             table_ref,
-            native_columns=native_dimensions or None,
+            native_columns=_sort_native_columns(
+                view_name, jsonb_column, native_dimensions, aggregated=bool(group_by)
+            ),
             column_mapping=native_dimension_mapping,
             view_name=view_name,
             flat_view=jsonb_column is None,
@@ -3728,7 +3778,6 @@ class FraiseQLRepository:
                 table_identifier,
             ]
             # A flat sort key renders t."col", which needs the alias to exist.
-            # Only a declared mapping can reach here — this branch has no GROUP BY.
             if order_needs_alias:
                 query_parts.append(SQL(" AS t"))
 

@@ -70,6 +70,7 @@ total = await db.count("v_user")
 ```
 
 **Parameters**:
+
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | pool | AsyncConnectionPool | Yes | psycopg connection pool |
@@ -423,6 +424,25 @@ await db.find("v_order", order_by=[{"status": "ASC"}, {"total_amount": "DESC"}])
 # Nested field
 await db.find("v_order", order_by={"customer.name": "ASC"})
 ```
+
+A field is sorted on the JSONB document unless it is a column of the view. When the
+view is registered with its columns, a top-level field named like one of them sorts on
+that column, the same column `where` compares:
+
+```python
+register_type_for_view(
+    "v_host", Host, table_columns={"id", "ip_address", "data"}, has_jsonb_data=True
+)
+
+# ORDER BY t."ip_address": inet order, 10.0.0.9 before 10.0.0.10
+await db.find("v_host", order_by={"ip_address": "ASC"})
+```
+
+The sort then follows the column's type (`inet`, `numeric`, `date`, `ltree`...), its
+collation, and SQL NULL placement: NULLs sort last ascending, where a JSON `null`
+sorts first. Aggregated queries (`group_by`) still sort on the JSONB value, which is
+what they group on. To keep a view's sort on the JSONB document, register it with
+`order_by_columns=False`.
 
 ## Multi-Tenancy
 

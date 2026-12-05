@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`order_by` sorts a registered column on the column, as `where` filters it**
+  (#609). On a view registered with `register_type_for_view(..., table_columns=...)`,
+  `where` compared a top-level field against its SQL column, but `order_by` sorted
+  the same field on the JSONB document unless the call also passed it in
+  `native_dimensions`. A field with its own column now sorts on `t."col"` in a
+  non-aggregated `find()`.
+
+  **This changes the order of existing queries** wherever the column and its JSONB
+  value sort differently: the sort follows the column's type (an `inet` column sorts
+  `10.0.0.9` before `10.0.0.10`; a `numeric` serialised as a string sorts
+  numerically), its collation, and SQL NULL placement (NULLs last ascending; a JSON
+  `null` sorted first). A sort on a registered column absent from the JSONB document
+  used to sort on a missing key, so it now orders rows where it had no effect.
+  Aggregated queries are unchanged. Register a view with `order_by_columns=False`
+  to keep its sort on the JSONB document.
+
 ## [1.31.2] - 2026-11-05
 
 ### Changed
