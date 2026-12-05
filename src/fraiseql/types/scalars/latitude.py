@@ -1,12 +1,15 @@
 """Latitude scalar type for geographic coordinate validation."""
 
 import re
+from decimal import Decimal
 from typing import Any, Self
 
 from graphql import GraphQLError, GraphQLScalarType
 from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
+
+from ._fixed_point import fixed_point_text
 
 # Latitude: -90 to 90, up to 8 decimal places
 _LATITUDE_REGEX = re.compile(r"^-?90(?:\.0{1,8})?$|^-?[1-8]?\d(?:\.\d{1,8})?$")
@@ -17,7 +20,10 @@ def serialize_latitude(value: Any) -> str | None:
     if value is None:
         return None
 
-    value_str = str(value)
+    if isinstance(value, (int, float, Decimal)):
+        value_str = fixed_point_text(value, 8) or ""  # "" fails the pattern
+    else:
+        value_str = str(value)
 
     if not _LATITUDE_REGEX.match(value_str):
         raise GraphQLError(
