@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -5293,15 +5293,13 @@ as <strong>native dimensions</strong> so auto-aggregation groups on the real col
 of extracting it from JSONB.</p>
 <h3 id="problem">Problem<a class="headerlink" href="#problem" title="Permanent link">&para;</a></h3>
 <p>By default, dimension columns are extracted from JSONB. If <code>period_date</code> is
-really a column, that is both slower (the btree index on the column can't be
-used) and, for ordering, incorrect — <code>ORDER BY "data" -&gt; 'period_date'</code>
-references the raw <code>data</code> column, which is not in <code>GROUP BY</code>, and PostgreSQL
-rejects the query:</p>
+really a column, that is slower (the btree index on the column can't be used),
+and the key groups and sorts as text, the type <code>-&gt;&gt;</code> returns:</p>
 <div class="highlight"><pre><span></span><code><span class="c1">-- Default: extracts from JSONB even though period_date is a real column</span>
 <span class="k">SELECT</span><span class="w"> </span><span class="n">json_build_object</span><span class="p">(</span><span class="s1">'period_date'</span><span class="p">,</span><span class="w"> </span><span class="ss">"data"</span><span class="o">-&gt;&gt;</span><span class="s1">'period_date'</span><span class="p">,</span><span class="w"> </span><span class="p">...)</span>
 <span class="k">FROM</span><span class="w"> </span><span class="n">v_orders_by_period</span>
 <span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="ss">"data"</span><span class="o">-&gt;&gt;</span><span class="s1">'period_date'</span>
-<span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="ss">"data"</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="s1">'period_date'</span>
+<span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="ss">"data"</span><span class="o">-&gt;&gt;</span><span class="s1">'period_date'</span>
 </code></pre></div>
 <h3 id="solution">Solution<a class="headerlink" href="#solution" title="Permanent link">&para;</a></h3>
 <p>Declare the native columns in the <code>native_dimensions</code> key of the aggregation

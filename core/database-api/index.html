@@ -17,7 +17,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -4992,11 +4992,31 @@ request's context. Resolvers read it from <code>info.context["db"]</code>:</p>
 <span class="n">db</span> <span class="o">=</span> <span class="n">FraiseQLRepository</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
 <span class="n">total</span> <span class="o">=</span> <span class="k">await</span> <span class="n">db</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">"v_user"</span><span class="p">)</span>
 </code></pre></div>
-<p><strong>Parameters</strong>:
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| pool | AsyncConnectionPool | Yes | psycopg connection pool |
-| context | dict | No | Request context; <code>tenant_id</code>, <code>user_id</code>, <code>contact_id</code> and <code>roles</code> become session variables |</p>
+<p><strong>Parameters</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pool</td>
+<td>AsyncConnectionPool</td>
+<td>Yes</td>
+<td>psycopg connection pool</td>
+</tr>
+<tr>
+<td>context</td>
+<td>dict</td>
+<td>No</td>
+<td>Request context; <code>tenant_id</code>, <code>user_id</code>, <code>contact_id</code> and <code>roles</code> become session variables</td>
+</tr>
+</tbody>
+</table>
 <h3 id="key-methods">Key Methods<a class="headerlink" href="#key-methods" title="Permanent link">&para;</a></h3>
 <h4 id="findview_name-field_name-kwargs">find(view_name, field_name, **kwargs)<a class="headerlink" href="#findview_name-field_name-kwargs" title="Permanent link">&para;</a></h4>
 <p>Execute query using the exclusive Rust pipeline with automatic field selection.</p>
@@ -5396,6 +5416,30 @@ or a generated <code>OrderByInput</code>. Nested JSONB paths use dots:</p>
 <span class="c1"># Nested field</span>
 <span class="k">await</span> <span class="n">db</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"v_order"</span><span class="p">,</span> <span class="n">order_by</span><span class="o">=</span><span class="p">{</span><span class="s2">"customer.name"</span><span class="p">:</span> <span class="s2">"ASC"</span><span class="p">})</span>
 </code></pre></div>
+<p>A field is sorted on the JSONB document unless it is a column of the view. When the
+view is registered with its columns, a top-level field named like one of them sorts on
+that column, the same column <code>where</code> compares:</p>
+<div class="highlight"><pre><span></span><code><span class="n">register_type_for_view</span><span class="p">(</span>
+    <span class="s2">"v_host"</span><span class="p">,</span> <span class="n">Host</span><span class="p">,</span> <span class="n">table_columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"ip_address"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">},</span> <span class="n">has_jsonb_data</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+
+<span class="c1"># ORDER BY t."ip_address": inet order, 10.0.0.9 before 10.0.0.10</span>
+<span class="k">await</span> <span class="n">db</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"v_host"</span><span class="p">,</span> <span class="n">order_by</span><span class="o">=</span><span class="p">{</span><span class="s2">"ip_address"</span><span class="p">:</span> <span class="s2">"ASC"</span><span class="p">})</span>
+</code></pre></div>
+<p>The sort then follows the column's type (<code>inet</code>, <code>numeric</code>, <code>date</code>, <code>ltree</code>...), its
+collation, and SQL NULL placement: NULLs sort last ascending, where a JSON <code>null</code>
+sorts first.</p>
+<ul>
+<li>A sort with a collation, including the one <code>default_string_collation</code> gives every
+  <code>str</code> field, asks for a text sort, so that field keeps sorting on the JSONB text.
+  The column may not be text (<code>COLLATE</code> on an <code>inet</code> column is an error).</li>
+<li>An aggregated query (<code>group_by</code>) sorts each key on the expression it selects: a
+  dimension on its <code>GROUP BY</code> expression, a measure on its aggregate.</li>
+<li>A column whose type has no ordering (<code>json</code>, <code>point</code>) cannot be sorted. To keep a
+  view's sort on the JSONB document, register it with <code>order_by_columns=False</code>.
+  <code>where</code> still compares the column, so <code>paginate()</code> cursors on such a view can
+  skip or repeat rows when the two orders differ.</li>
+</ul>
 <h2 id="multi-tenancy">Multi-Tenancy<a class="headerlink" href="#multi-tenancy" title="Permanent link">&para;</a></h2>
 <p>Two mechanisms, usually combined:</p>
 <p><strong>Session variables for Row-Level Security.</strong> When the request context carries

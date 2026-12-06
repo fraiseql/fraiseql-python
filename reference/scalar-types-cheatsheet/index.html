@@ -17,7 +17,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -4978,8 +4978,40 @@ mappings, and examples. Custom scalars are importable from <code>fraiseql.types<
 <td>Money, precise</td>
 <td><code>"99.99"</code></td>
 </tr>
+<tr>
+<td><code>Money</code></td>
+<td>NUMERIC(19,4)</td>
+<td>15 + 4 digits</td>
+<td>Amounts; more than 4 decimals rejected</td>
+<td><code>"123.45"</code></td>
+</tr>
+<tr>
+<td><code>Percentage</code></td>
+<td>NUMERIC(5,2)</td>
+<td>0.00–100.00</td>
+<td>Rates</td>
+<td><code>"25.5"</code></td>
+</tr>
+<tr>
+<td><code>ExchangeRate</code></td>
+<td>NUMERIC(20,8)</td>
+<td>Positive, 12 + 8 digits</td>
+<td>Currency rates</td>
+<td><code>"1.23456789"</code></td>
+</tr>
+<tr>
+<td><code>Latitude</code> / <code>Longitude</code></td>
+<td>NUMERIC</td>
+<td>±90 / ±180, 8 decimals</td>
+<td>Coordinates</td>
+<td><code>"40.7128"</code></td>
+</tr>
 </tbody>
 </table>
+<p>The number-like scalars hold their value as text and filter with <code>DecimalFilter</code>,
+which compares as numbers (<code>9 &lt; 10 &lt; 100</code>), not as text. <code>Money</code>, <code>Percentage</code> and
+<code>ExchangeRate</code> reject a value with more decimal places than they hold instead of
+rounding it.</p>
 <h2 id="date-time-types">Date &amp; Time Types<a class="headerlink" href="#date-time-types" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -5009,7 +5041,7 @@ mappings, and examples. Custom scalars are importable from <code>fraiseql.types<
 <tr>
 <td><code>Time</code></td>
 <td>TIME</td>
-<td>HH:MM:SS</td>
+<td>HH:MM[:SS[.ffffff]]</td>
 <td>Time only</td>
 <td><code>"14:30:00"</code></td>
 </tr>
@@ -5110,7 +5142,8 @@ ID / UUID    → UUID
 </code></pre></div>
 <h2 id="domain-scalars">Domain Scalars<a class="headerlink" href="#domain-scalars" title="Permanent link">&para;</a></h2>
 <p>Beyond the core scalars above, FraiseQL ships a large set of validated domain
-scalars, all importable from <code>fraiseql.types</code>. Each stores as a TEXT-family
+scalars, all importable from <code>fraiseql.types</code>; every one works as an output field,
+an optional or list field, an input field, an argument and a where filter. Each stores as a TEXT-family
 PostgreSQL column with validation enforced at the GraphQL boundary. A selection:</p>
 <table>
 <thead>

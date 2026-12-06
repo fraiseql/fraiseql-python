@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -3844,6 +3844,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#filtering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filtering
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#validation-and-serialization" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4846,6 +4857,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#filtering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filtering
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#validation-and-serialization" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5018,8 +5040,8 @@ read view; <code>jsonb_column</code> names the JSONB column that holds the row's
 <td><code>Time</code></td>
 <td><code>from fraiseql.types import Time</code></td>
 <td><code>Time</code></td>
-<td>24-hour wall-clock time <code>HH:MM[:SS]</code>.</td>
-<td><code>14:30</code>, <code>09:15:30</code></td>
+<td>24-hour wall-clock time <code>HH:MM[:SS[.ffffff]]</code>.</td>
+<td><code>14:30</code>, <code>09:15:30.250</code></td>
 </tr>
 <tr>
 <td><code>JSON</code></td>
@@ -5136,15 +5158,15 @@ hints map onto GraphQL types.</p>
 <td><code>Latitude</code></td>
 <td><code>from fraiseql.types import Latitude</code></td>
 <td><code>Latitude</code></td>
-<td>Decimal degrees, -90.0 to +90.0.</td>
-<td><code>40.7128</code></td>
+<td>Decimal degrees, -90.0 to +90.0, up to 8 fractional digits; a string or a number.</td>
+<td><code>"40.7128"</code></td>
 </tr>
 <tr>
 <td><code>Longitude</code></td>
 <td><code>from fraiseql.types import Longitude</code></td>
 <td><code>Longitude</code></td>
-<td>Decimal degrees, -180.0 to +180.0.</td>
-<td><code>-74.0060</code></td>
+<td>Decimal degrees, -180.0 to +180.0, up to 8 fractional digits; a string or a number.</td>
+<td><code>"-74.0060"</code></td>
 </tr>
 </tbody>
 </table>
@@ -5166,8 +5188,8 @@ hints map onto GraphQL types.</p>
 <td><code>Money</code></td>
 <td><code>from fraiseql.types import Money</code></td>
 <td><code>Money</code></td>
-<td>Fixed-precision decimal amount (4 fractional digits).</td>
-<td><code>123.45</code> → <code>123.4500</code></td>
+<td>Decimal amount, up to 15 integer and 4 fractional digits; more fractional digits are rejected, not rounded.</td>
+<td><code>123.45</code>, <code>-999.9999</code></td>
 </tr>
 <tr>
 <td><code>CurrencyCode</code></td>
@@ -5180,14 +5202,14 @@ hints map onto GraphQL types.</p>
 <td><code>Percentage</code></td>
 <td><code>from fraiseql.types import Percentage</code></td>
 <td><code>Percentage</code></td>
-<td>Decimal 0.00–100.00 (direct percentage).</td>
+<td>Decimal 0.00–100.00 (direct percentage), up to 2 fractional digits.</td>
 <td><code>25.5</code></td>
 </tr>
 <tr>
 <td><code>ExchangeRate</code></td>
 <td><code>from fraiseql.types import ExchangeRate</code></td>
 <td><code>ExchangeRate</code></td>
-<td>High-precision conversion rate.</td>
+<td>Positive conversion rate, up to 12 integer and 8 fractional digits.</td>
 <td><code>1.23456789</code></td>
 </tr>
 </tbody>
@@ -5224,7 +5246,7 @@ hints map onto GraphQL types.</p>
 <td><code>Color</code></td>
 <td><code>from fraiseql.types import Color</code></td>
 <td><code>Color</code></td>
-<td>Hex color <code>#RGB</code> or <code>#RRGGBB</code>; lowercased.</td>
+<td>Hex color <code>#RGB</code> or <code>#RRGGBB</code>, case kept.</td>
 <td><code>#3366cc</code></td>
 </tr>
 <tr>
@@ -5245,8 +5267,8 @@ hints map onto GraphQL types.</p>
 <td><code>MimeType</code></td>
 <td><code>from fraiseql.types import MimeType</code></td>
 <td><code>MimeType</code></td>
-<td>RFC 6838 media type <code>type/subtype</code>.</td>
-<td><code>application/json</code></td>
+<td>RFC 6838 media type <code>type/subtype</code>, with optional parameters.</td>
+<td><code>application/vnd.api+json</code>, <code>text/html; charset=utf-8</code></td>
 </tr>
 <tr>
 <td><code>SemanticVersion</code></td>
@@ -5289,22 +5311,22 @@ hints map onto GraphQL types.</p>
 <td><code>CUSIP</code></td>
 <td><code>from fraiseql.types import CUSIP</code></td>
 <td><code>CUSIP</code></td>
-<td>9-char North American security ID; check digit.</td>
+<td>9-char North American security ID; check digit verified.</td>
 <td><code>037833100</code></td>
 </tr>
 <tr>
 <td><code>SEDOL</code></td>
 <td><code>from fraiseql.types import SEDOL</code></td>
 <td><code>SEDOL</code></td>
-<td>7-char UK security ID; check digit.</td>
+<td>7-char UK security ID; check digit verified.</td>
 <td><code>0263494</code></td>
 </tr>
 <tr>
 <td><code>LEI</code></td>
 <td><code>from fraiseql.types import LEI</code></td>
 <td><code>LEI</code></td>
-<td>ISO 17442 legal entity ID, 20 chars.</td>
-<td><code>549300E9PC51EN656011</code></td>
+<td>ISO 17442 legal entity ID, 20 chars; MOD 97-10 check digits verified.</td>
+<td><code>5493001KJTIIGC8Y1R12</code></td>
 </tr>
 <tr>
 <td><code>MIC</code></td>
@@ -5354,22 +5376,22 @@ hints map onto GraphQL types.</p>
 <td><code>PortCode</code></td>
 <td><code>from fraiseql.types import PortCode</code></td>
 <td><code>PortCode</code></td>
-<td>Shipping port identifier (e.g. UN/LOCODE).</td>
-<td><code>USLA</code>, <code>JPTYO</code></td>
+<td>UN/LOCODE port code, 5 characters.</td>
+<td><code>USLAX</code>, <code>JPTYO</code></td>
 </tr>
 <tr>
 <td><code>FlightNumber</code></td>
 <td><code>from fraiseql.types import FlightNumber</code></td>
 <td><code>FlightNumber</code></td>
-<td>Airline + numeric flight designator.</td>
-<td><code>BA117</code>, <code>AF1680</code></td>
+<td>IATA airline code (two characters, at most one a digit) + 1–4 digits + optional letter.</td>
+<td><code>BA117</code>, <code>U21234</code></td>
 </tr>
 <tr>
 <td><code>ContainerNumber</code></td>
 <td><code>from fraiseql.types import ContainerNumber</code></td>
 <td><code>ContainerNumber</code></td>
-<td>ISO 6346 shipping-container number.</td>
-<td><code>MSCU1234565</code></td>
+<td>ISO 6346 shipping-container number; check digit.</td>
+<td><code>CSQU3054383</code></td>
 </tr>
 <tr>
 <td><code>TrackingNumber</code></td>
@@ -5412,8 +5434,8 @@ hints map onto GraphQL types.</p>
 <td><code>Duration</code></td>
 <td><code>from fraiseql.types import Duration</code></td>
 <td><code>Duration</code></td>
-<td>ISO 8601 duration <code>P…T…</code>.</td>
-<td><code>P1Y2M3DT4H5M6S</code></td>
+<td>ISO 8601 duration <code>P…T…</code>, at least one component; fractional seconds and a leading <code>-</code> allowed.</td>
+<td><code>P1Y2M3DT4H5M6S</code>, <code>PT0.5S</code></td>
 </tr>
 <tr>
 <td><code>DateRange</code></td>
@@ -5447,28 +5469,28 @@ hints map onto GraphQL types.</p>
 <td><code>LocaleCode</code></td>
 <td><code>from fraiseql.types import LocaleCode</code></td>
 <td><code>LocaleCode</code></td>
-<td>BCP 47 locale identifier.</td>
-<td><code>en-US</code>, <code>zh-Hant-TW</code></td>
+<td>BCP 47 language, optional script and region (<code>ll[-Ssss][-RR]</code>).</td>
+<td><code>en-US</code>, <code>zh-Hant-TW</code>, <code>es-419</code></td>
 </tr>
 <tr>
 <td><code>Timezone</code></td>
 <td><code>from fraiseql.types import Timezone</code></td>
 <td><code>Timezone</code></td>
-<td>IANA timezone identifier (case-sensitive).</td>
+<td>A zone name in the IANA tz database (case-sensitive).</td>
 <td><code>Europe/Paris</code>, <code>UTC</code></td>
 </tr>
 <tr>
 <td><code>File</code></td>
 <td><code>from fraiseql.types import File</code></td>
 <td><code>File</code></td>
-<td>File reference (URL or path).</td>
+<td>File reference: a path, or an <code>http</code>, <code>https</code>, <code>s3</code>, <code>gs</code>, <code>ftp</code> or <code>sftp</code> URL.</td>
 <td><code>s3://bucket/doc.pdf</code></td>
 </tr>
 <tr>
 <td><code>Image</code></td>
 <td><code>from fraiseql.types import Image</code></td>
 <td><code>Image</code></td>
-<td>Image URL or path; extension-validated.</td>
+<td>Image URL or path ending in an image extension (a URL may add <code>?query</code>).</td>
 <td><code>/uploads/avatar.png</code></td>
 </tr>
 <tr>
@@ -5488,12 +5510,60 @@ hints map onto GraphQL types.</p>
 </tbody>
 </table>
 <hr />
+<h2 id="filtering">Filtering<a class="headerlink" href="#filtering" title="Permanent link">&para;</a></h2>
+<p>A type's generated <code>WhereInput</code> filters each scalar field by what the value is:</p>
+<table>
+<thead>
+<tr>
+<th>Scalar</th>
+<th>Filter</th>
+<th>Compares</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Money</code>, <code>Percentage</code>, <code>ExchangeRate</code>, <code>Latitude</code>, <code>Longitude</code></td>
+<td><code>DecimalFilter</code></td>
+<td>As numbers: the JSONB value is cast to <code>numeric</code>, so <code>9 &lt; 10 &lt; 100</code></td>
+</tr>
+<tr>
+<td><code>Date</code></td>
+<td><code>DateFilter</code></td>
+<td>As dates</td>
+</tr>
+<tr>
+<td><code>DateTime</code></td>
+<td><code>DateTimeFilter</code></td>
+<td>As timestamps</td>
+</tr>
+<tr>
+<td><code>IpAddress</code>, <code>CIDR</code></td>
+<td><code>NetworkAddressFilter</code></td>
+<td>As <code>inet</code> (subnets, private/public ranges)</td>
+</tr>
+<tr>
+<td><code>MacAddress</code>, <code>LTree</code>, <code>DateRange</code>, <code>Coordinate</code></td>
+<td>Their own filter</td>
+<td>With the PostgreSQL type's operators</td>
+</tr>
+<tr>
+<td>Every other scalar</td>
+<td><code>StringFilter</code></td>
+<td>As text</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>DecimalFilter</code> operand is a string or a number (<code>{amount: {gt: "9.99"}}</code>).</p>
 <h2 id="validation-and-serialization">Validation and serialization<a class="headerlink" href="#validation-and-serialization" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Scalars validate input at GraphQL execution time. Invalid values are rejected and
   returned as GraphQL errors before any database access.</li>
 <li>Output values are serialized to their canonical string/JSON form (for example, MAC
   addresses normalize to colon form and currency codes to uppercase).</li>
+<li>In HTTP mode each value reaches the client as the view's JSONB holds it: a
+  <code>Money</code> stored as a JSONB number reaches the client as a JSON number, with every digit
+  PostgreSQL wrote. Emit the column as text in the view (<code>'amount', amount::text</code>) to
+  send a string.</li>
 <li>Because read data lives in a JSONB <code>data</code> column, scalar values round-trip as JSON; use
   the corresponding PostgreSQL operators (for example <code>ltree</code>, <code>inet</code>, range operators)
   inside your <code>v_</code>/<code>tv_</code> view SQL when you need server-side filtering.</li>

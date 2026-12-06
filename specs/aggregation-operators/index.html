@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -5220,6 +5220,11 @@ under <code>validate_fk_strict=True</code>, and warns otherwise.</p>
 unconditionally to <strong><code>GROUP BY</code>, <code>WHERE</code> and <code>ORDER BY</code> alike</strong>. Before 1.24.0 the
 mapping reached <code>GROUP BY</code> only, so a query could group on the flat column while
 filtering and sorting on the JSONB snapshot — three expressions for one logical field.</p>
+<p>An aggregated query sorts each <code>order_by</code> key on the expression its SELECT list renders
+for it: a dimension on its <code>GROUP BY</code> expression, a measure on its aggregate. A key that
+is neither grouped nor aggregated cannot be sorted in an aggregated query and is dropped,
+on the standard path and on the partial-period <code>UNION</code> path alike. A JSONB dimension is
+grouped as text (<code>-&gt;&gt;</code>), so it sorts as text; declare a native column for a typed sort.</p>
 <p>Use <code>native_dimensions</code> whenever your view exposes a real SQL column for a grouping key:
 it is the difference between a sequential scan over extracted JSONB text and an
 index-backed <code>GROUP BY</code>.</p>
