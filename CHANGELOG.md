@@ -7,6 +7,114 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.32.0] - 2026-12-06
+
+### Upgrading
+
+- **`order_by` now sorts a registered column on the column** (#609). If a view is
+  registered with `register_type_for_view(..., table_columns=...)` or
+  `@hybrid_type(regular_columns=...)`, a top-level field named like one of those
+  columns sorts on `t."col"`. Check every registration: a name in `table_columns`
+  that is not a sortable SQL column of the view (a key that exists only in the
+  JSONB document, or a `json`/`point` column) now fails the query or sorts
+  differently. Fix the registration, or pass `order_by_columns=False` to
+  `register_type_for_view` to keep that view's sort on the JSONB document.
+- **`Money`, `Percentage` and `ExchangeRate` reject excess decimal places** (#613).
+  A number with more decimal places than the scalar holds (4, 2 and 8) used to be
+  rounded without an error: `Money` turned `1.23456` into `1.2346`. It is now
+  rejected, as input and as output, with the "up to 4 decimal places" error the
+  scalar already gave for a string. A boolean is rejected too (`true` became `1`).
+  Round amounts before they reach the API, or store them at the scalar's precision.
+- **Six scalars reject values they used to accept** (#614). `CUSIP`, `SEDOL` and
+  `LEI` now verify their check digits, as `ISIN`, `VIN` and `ContainerNumber`
+  already did. `Duration` rejects a duration with no component (`P`, `PT`,
+  `P1DT`). `Image` rejects a URL whose image extension appears only in its query
+  (`a.exe?x=.png`). `Timezone` accepts only names in the IANA tz database, so a
+  name that merely looked like one (`America/Nowhere`, `Europe/Pariss`) fails.
+  Check stored values with the scalar before upgrading if any came from outside
+  the API.
+
+### Added
+
+- **`tzdata` is a dependency**, so the `Timezone` scalar checks names against the
+  same IANA database on every host, including the Alpine Docker image, which has
+  no system zone database.
+- **`register_type_for_view(..., order_by_columns=False)`** keeps `order_by` on the
+  JSONB document for a view whose columns deliberately differ from its JSONB keys.
+  `where` is not affected, so `paginate()` cursors on such a view compare the
+  column while the page sorts on JSONB; keep the default where you paginate.
+
+### Changed
+
+- **`order_by` sorts a registered column on the column, as `where` filters it**
+  (#609). `where` compared a top-level field registered in `table_columns` against
+  its SQL column, but `order_by` sorted the same field on the JSONB document unless
+  the call also passed it in `native_dimensions`. A field with its own column now
+  sorts on `t."col"` in a non-aggregated `find()`, so keyset pagination over it is
+  consistent.
+
+  **This changes the order of existing queries** wherever the column and its JSONB
+  value sort differently: the sort follows the column's type (an `inet` column sorts
+  `10.0.0.9` before `10.0.0.10`; a `numeric` serialised as a string sorts
+  numerically), its collation, and SQL NULL placement (NULLs last ascending; a JSON
+  `null` sorted first). A sort on a registered column absent from the JSONB document
+  used to sort on a missing key, so it now orders rows where it had no effect.
+  A collated sort (an explicit collation, or `default_string_collation` on a
+  `str` field) keeps its JSONB text sort, since the column may not be text.
+  Aggregated queries are unchanged.
+
+### Fixed
+
+- **Scalars accept the values their standard allows** (#614): `Timezone` takes
+  `UTC`, `Etc/GMT+5` and `America/Port-au-Prince`; `FlightNumber` an airline
+  code with a digit (`U21234`, `9W123`); `MimeType` a dotted subtype and
+  parameters (`application/vnd.api+json`, `text/html; charset=utf-8`);
+  `Duration` fractional seconds and a leading `-` (`PT0.5S`, `-P1D`); `Time`
+  fractional seconds (`14:30:00.123`); `LocaleCode` a script or a numeric region
+  (`zh-Hant-TW`, `es-419`); `File` an `s3`, `gs`, `ftp` or `sftp` URL; `Image` a
+  query string or fragment after the extension; `Latitude` and `Longitude` a JSON
+  number as well as a string.
+- **Every scalar marker in `fraiseql.types` builds** (#613). 42 of the 53 markers
+  (`Money`, `Date`, `Percentage`, `URL`, `PhoneNumber`...) failed the schema build
+  with `Unsupported output type`, as a field, an optional or list field, an input
+  field, an argument or a where filter. Each maps to its own scalar; `Date` and
+  `DateTime` share theirs with `datetime.date` and `datetime.datetime`, and `Time`
+  maps to the `Time` scalar (`datetime.time` stays a `String`).
+- **Number-like scalars filter as numbers** (#613). `Money`, `Percentage`,
+  `ExchangeRate`, `Latitude` and `Longitude` filter with `DecimalFilter`, so
+  `gt: "9"` casts the JSONB value to `numeric` instead of comparing text (where
+  `"10" < "9"`). `Date` filters with `DateFilter`.
+- **`Latitude` and `Longitude` serialize a small float** (#613): a JSONB
+  `0.00001` became `"1e-05"` and failed the scalar's own pattern.
+- **A query with several root fields keeps every digit of a JSONB number** (#613).
+  Each field's rows were decoded with `json.loads` before the Rust merge, so a
+  number a float can't hold (`123456789012345.1234`) reached the client as
+  `123456789012345.12`. Such a number is now decoded as a `Decimal` and written
+  back exactly; a query with one root field already passed the digits through.
+- **An aggregated `find()` sorts on a JSONB dimension or a measure** (#610).
+  `order_by` rendered its own JSONB extraction (`data -> 'field'`), which an
+  aggregated query neither groups nor aggregates, so PostgreSQL rejected it with
+  `GroupingError`. A sort on a measure did not even reference its aggregate. Each
+  key now sorts on the expression the SELECT list renders for it: a dimension on
+  its `GROUP BY` expression, a measure on its aggregate (`COUNT(*)`, `SUM(...)`).
+  A key the query neither groups nor aggregates is dropped, as the partial-period
+  `UNION` path already did. A JSONB dimension sorts as text, as it is grouped.
+  An aggregation alias written in camelCase (`totalCount`) matches its
+  snake_cased sort key.
+- **The Rust JWT validator verifies signatures** (#617). `fraiseql_rs` built
+  `jsonwebtoken` 12 without a crypto backend, which has been opt-in since
+  jsonwebtoken 10, so verifying any token panicked ("Could not automatically
+  determine the process-level CryptoProvider"). It now enables the pure-Rust
+  `rust_crypto` backend. FraiseQL's Python auth does not call this validator, so
+  only code using `fraiseql_rs` `PyAuthProvider` directly was affected.
+
+### Security
+
+- Raised the `soupsieve` floor to `>=4.0.0` (locked at 4.1.4, with
+  `beautifulsoup4` 4.15.0), resolving GHSA-4j63-6c4x-wfg4, GHSA-7g44-g9rc-x53w,
+  GHSA-6655-6qjp-jx7x and GHSA-mmhr-3c5m-f64f. It is only in the docs tooling
+  (`mkdocs-mermaid2-plugin`), so the package itself is unaffected.
+
 ## [1.31.2] - 2026-11-05
 
 ### Changed

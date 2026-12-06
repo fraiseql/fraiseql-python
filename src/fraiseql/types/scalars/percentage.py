@@ -9,6 +9,8 @@ from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
 
+from ._fixed_point import fixed_point_text
+
 # Percentage: NUMERIC(5,2) - 0.00 to 100.00 range
 _PERCENTAGE_REGEX = re.compile(r"^(100(\.00?)?|[1-9]?\d(\.\d{1,2})?)$")
 
@@ -19,10 +21,8 @@ def serialize_percentage(value: Any) -> str | None:
         return None
 
     # Handle Decimal, float, int, and string inputs
-    if isinstance(value, Decimal):
-        value_str = f"{value:.2f}".rstrip("0").rstrip(".")
-    elif isinstance(value, (int, float)):
-        value_str = f"{Decimal(str(value)):.2f}".rstrip("0").rstrip(".")
+    if isinstance(value, (int, float, Decimal)):
+        value_str = fixed_point_text(value, 2) or ""  # "" fails the pattern
     else:
         value_str = str(value)
 
@@ -38,11 +38,7 @@ def serialize_percentage(value: Any) -> str | None:
 def parse_percentage_value(value: Any) -> str:
     """Parse percentage value from variable value."""
     if isinstance(value, (int, float, Decimal)):
-        # Convert to string with proper formatting
-        if isinstance(value, Decimal):
-            value_str = f"{value:.2f}".rstrip("0").rstrip(".")
-        else:
-            value_str = f"{Decimal(str(value)):.2f}".rstrip("0").rstrip(".")
+        value_str = fixed_point_text(value, 2) or ""  # "" fails the pattern
     elif isinstance(value, str):
         value_str = value
     else:
@@ -100,10 +96,7 @@ class PercentageField(str, ScalarMarker):
     def __new__(cls, value: str | float | Decimal) -> Self:
         """Create a new PercentageField instance with validation."""
         if isinstance(value, (int, float, Decimal)):
-            if isinstance(value, Decimal):
-                value_str = f"{value:.2f}".rstrip("0").rstrip(".")
-            else:
-                value_str = f"{Decimal(str(value)):.2f}".rstrip("0").rstrip(".")
+            value_str = fixed_point_text(value, 2) or ""  # "" fails the pattern
         elif isinstance(value, str):
             value_str = value
         else:

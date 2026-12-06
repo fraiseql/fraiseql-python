@@ -8,8 +8,8 @@ from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
 
-# Time: HH:MM:SS or HH:MM format, 00:00:00 to 23:59:59
-_TIME_REGEX = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$")
+# Time: HH:MM or HH:MM:SS[.ffffff], 00:00 to 23:59:59.999999
+_TIME_REGEX = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$")
 
 
 def serialize_time(value: Any) -> str | None:
@@ -21,7 +21,7 @@ def serialize_time(value: Any) -> str | None:
 
     if not _TIME_REGEX.match(value_str):
         raise GraphQLError(
-            f"Invalid time: {value}. Must be HH:MM or HH:MM:SS format "
+            f"Invalid time: {value}. Must be HH:MM, HH:MM:SS or HH:MM:SS.ffffff "
             "(e.g., '14:30', '09:15:30', '23:59')"
         )
 
@@ -35,7 +35,7 @@ def parse_time_value(value: Any) -> str:
 
     if not _TIME_REGEX.match(value):
         raise GraphQLError(
-            f"Invalid time: {value}. Must be HH:MM or HH:MM:SS format "
+            f"Invalid time: {value}. Must be HH:MM, HH:MM:SS or HH:MM:SS.ffffff "
             "(e.g., '14:30', '09:15:30', '23:59')"
         )
 
@@ -54,7 +54,7 @@ TimeScalar = GraphQLScalarType(
     name="Time",
     description=(
         "Time of day in 24-hour format. "
-        "Must be HH:MM or HH:MM:SS format. "
+        "Must be HH:MM, HH:MM:SS or HH:MM:SS.ffffff. "
         "Hours: 00-23, Minutes: 00-59, Seconds: 00-59. "
         "Examples: 14:30, 09:15:30, 23:59, 00:00:00. "
         "Used for scheduling and time-based operations."
@@ -69,7 +69,7 @@ class TimeField(str, ScalarMarker):
     """Time of day in 24-hour format.
 
     This scalar validates that the time follows 24-hour format:
-    - HH:MM or HH:MM:SS format
+    - HH:MM, HH:MM:SS or HH:MM:SS.ffffff
     - Hours: 00-23
     - Minutes: 00-59
     - Seconds: 00-59 (optional)
@@ -90,7 +90,7 @@ class TimeField(str, ScalarMarker):
         """Create a new TimeField instance with validation."""
         if not _TIME_REGEX.match(value):
             raise ValueError(
-                f"Invalid time: {value}. Must be HH:MM or HH:MM:SS format "
+                f"Invalid time: {value}. Must be HH:MM, HH:MM:SS or HH:MM:SS.ffffff "
                 "(e.g., '14:30', '09:15:30', '23:59')"
             )
         return super().__new__(cls, value)

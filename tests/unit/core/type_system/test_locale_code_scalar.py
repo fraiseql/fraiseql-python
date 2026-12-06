@@ -59,7 +59,7 @@ class TestLocaleCodeSerialization:
 
         # Language too long
         with pytest.raises(GraphQLError, match="Invalid locale code"):
-            serialize_locale_code("eng-US")
+            serialize_locale_code("engl-US")
 
         # Invalid characters
         with pytest.raises(GraphQLError, match="Invalid locale code"):

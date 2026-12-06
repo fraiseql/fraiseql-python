@@ -9,6 +9,8 @@ from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
 
+from ._fixed_point import fixed_point_text
+
 # Money: NUMERIC(19,4) - supports up to 15 digits before decimal + 4 after
 # Allows negative values, no currency info
 _MONEY_REGEX = re.compile(r"^-?\d{1,15}(\.\d{1,4})?$")
@@ -20,10 +22,8 @@ def serialize_money(value: Any) -> str | None:
         return None
 
     # Handle Decimal, float, int, and string inputs
-    if isinstance(value, Decimal):
-        value_str = f"{value:.4f}".rstrip("0").rstrip(".")
-    elif isinstance(value, (int, float)):
-        value_str = f"{Decimal(str(value)):.4f}".rstrip("0").rstrip(".")
+    if isinstance(value, (int, float, Decimal)):
+        value_str = fixed_point_text(value, 4) or ""  # "" fails the pattern
     else:
         value_str = str(value)
 
@@ -39,11 +39,7 @@ def serialize_money(value: Any) -> str | None:
 def parse_money_value(value: Any) -> str:
     """Parse money value from variable value."""
     if isinstance(value, (int, float, Decimal)):
-        # Convert to string with proper formatting
-        if isinstance(value, Decimal):
-            value_str = f"{value:.4f}".rstrip("0").rstrip(".")
-        else:
-            value_str = f"{Decimal(str(value)):.4f}".rstrip("0").rstrip(".")
+        value_str = fixed_point_text(value, 4) or ""  # "" fails the pattern
     elif isinstance(value, str):
         value_str = value
     else:
@@ -103,10 +99,7 @@ class MoneyField(str, ScalarMarker):
     def __new__(cls, value: str | float | Decimal) -> Self:
         """Create a new MoneyField instance with validation."""
         if isinstance(value, (int, float, Decimal)):
-            if isinstance(value, Decimal):
-                value_str = f"{value:.4f}".rstrip("0").rstrip(".")
-            else:
-                value_str = f"{Decimal(str(value)):.4f}".rstrip("0").rstrip(".")
+            value_str = fixed_point_text(value, 4) or ""  # "" fails the pattern
         elif isinstance(value, str):
             value_str = value
         else:

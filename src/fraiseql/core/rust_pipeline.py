@@ -12,6 +12,8 @@ from typing import Any, Optional
 from psycopg import AsyncConnection
 from psycopg.sql import SQL, Composed
 
+from fraiseql.core.exact_json import loads_exact
+
 
 # Lazy-load the Rust extension to avoid circular import issues
 def _get_fraiseql_rs():
@@ -321,7 +323,7 @@ async def execute_via_rust_pipeline(
                 if include_graphql_wrapper:
                     return RustResponseBytes(response_bytes)
                 # Field-only mode: return empty list
-                return json.loads(response_bytes)
+                return loads_exact(response_bytes)
 
             # Extract JSON strings (PostgreSQL returns as text)
             json_strings = [row[0] for row in rows if row[0] is not None]
@@ -342,7 +344,7 @@ async def execute_via_rust_pipeline(
             if include_graphql_wrapper:
                 return RustResponseBytes(response_bytes)
             # Field-only mode: return parsed list/dict for graphql-core to merge
-            return json.loads(response_bytes)
+            return loads_exact(response_bytes)
 
         # Single object
         row = await cursor.fetchone()
@@ -359,7 +361,7 @@ async def execute_via_rust_pipeline(
             if include_graphql_wrapper:
                 return RustResponseBytes(response_bytes)
             # Field-only mode: return empty list
-            return json.loads(response_bytes)
+            return loads_exact(response_bytes)
 
         json_string = row[0]
 
@@ -379,4 +381,4 @@ async def execute_via_rust_pipeline(
         if include_graphql_wrapper:
             return RustResponseBytes(response_bytes)
         # Field-only mode: return parsed dict for graphql-core to merge
-        return json.loads(response_bytes)
+        return loads_exact(response_bytes)

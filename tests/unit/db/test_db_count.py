@@ -76,7 +76,9 @@ class TestFraiseQLRepositoryCount:
         cursor.fetchone.return_value = (25,)
 
         db = FraiseQLRepository(pool)
-        result = await db.count("v_users", where={"status": {"eq": "active"}})
+        # A name no other test registers: v_users may be left in the global
+        # registry by another test on the same worker, which skips the read.
+        result = await db.count("v_count_unregistered", where={"status": {"eq": "active"}})
 
         assert result == 25
         # An unregistered view: its columns are read first, then it is counted

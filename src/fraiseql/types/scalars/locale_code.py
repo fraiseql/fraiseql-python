@@ -8,9 +8,9 @@ from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
 
-# BCP 47: language-REGION format (en-US, fr-FR, de-DE, etc.)
-# Also supports language-only (en, fr) for flexibility
-_LOCALE_CODE_REGEX = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
+# BCP 47 subset: language (2-3 letters), optional script (Hant), optional
+# region (2 letters or 3 digits): en, en-US, zh-Hant-TW, es-419
+_LOCALE_CODE_REGEX = re.compile(r"^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$")
 
 
 def serialize_locale_code(value: Any) -> str | None:
@@ -52,8 +52,8 @@ def parse_locale_code_literal(ast: Any, _variables: dict[str, Any] | None = None
 LocaleCodeScalar = GraphQLScalarType(
     name="LocaleCode",
     description=(
-        "BCP 47 locale code (language-REGION format). "
-        "Format: lowercase language + hyphen + uppercase region. "
+        "BCP 47 locale code: language, optional script, optional region. "
+        "Format: ll[-Ssss][-RR] (e.g., en-US, zh-Hant-TW, es-419). "
         "Examples: en-US, fr-FR, de-DE, es-ES, ja-JP, zh-CN. "
         "See: https://tools.ietf.org/html/bcp47"
     ),
@@ -67,7 +67,7 @@ class LocaleCodeField(str, ScalarMarker):
     """BCP 47 locale code for regional/cultural formatting.
 
     This scalar validates locale codes following BCP 47 standard:
-    - Format: language-REGION (e.g., en-US, fr-FR)
+    - Format: ll[-Ssss][-RR] (e.g., en-US, zh-Hant-TW, es-419)
     - Language: 2 lowercase letters (ISO 639-1)
     - Region: 2 uppercase letters (ISO 3166-1 alpha-2)
     - Language-only also accepted (e.g., en, fr)
