@@ -53,7 +53,7 @@ rounding it.
 |--------|-----------------|--------|----------|---------|
 | `DateTime` | TIMESTAMP WITH TIME ZONE | ISO 8601 | Full date+time | `"2024-01-15T14:30:00Z"` |
 | `Date` | DATE | YYYY-MM-DD | Date only | `"2024-01-15"` |
-| `Time` | TIME | HH:MM:SS | Time only | `"14:30:00"` |
+| `Time` | TIME | HH:MM[:SS[.ffffff]] | Time only | `"14:30:00"` |
 | `Duration` | INTERVAL | ISO 8601 | Time spans | `"PT1H30M"` |
 
 ## JSON Types

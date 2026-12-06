@@ -1,6 +1,7 @@
 """Timezone scalar type for IANA timezone identifier validation."""
 
-import re
+import zoneinfo
+from functools import cache
 from typing import Any, Self
 
 from graphql import GraphQLError, GraphQLScalarType
@@ -8,9 +9,16 @@ from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
 
-# IANA timezone database format: Region/City or Region/City/Locality
-# Examples: America/New_York, Europe/Paris, Asia/Tokyo, Pacific/Auckland
-_TIMEZONE_REGEX = re.compile(r"^[A-Z][a-z]+[a-zA-Z_]*(/[A-Z][a-z]+[a-zA-Z_]*){1,2}$")
+
+@cache
+def _zone_names() -> frozenset[str]:
+    # From the tzdata package (a dependency) when the host has no zone database
+    return frozenset(zoneinfo.available_timezones())
+
+
+def _is_timezone(value: str) -> bool:
+    """Whether the value names a zone in the IANA tz database (UTC, Europe/Paris)."""
+    return value in _zone_names()
 
 
 def serialize_timezone(value: Any) -> str | None:
@@ -20,7 +28,7 @@ def serialize_timezone(value: Any) -> str | None:
 
     value_str = str(value)
 
-    if not _TIMEZONE_REGEX.match(value_str):
+    if not _is_timezone(value_str):
         raise GraphQLError(
             f"Invalid timezone: {value}. Must be IANA timezone identifier "
             "(e.g., 'America/New_York', 'Europe/Paris')"
@@ -34,7 +42,7 @@ def parse_timezone_value(value: Any) -> str:
     if not isinstance(value, str):
         raise GraphQLError(f"Timezone must be a string, got {type(value).__name__}")
 
-    if not _TIMEZONE_REGEX.match(value):
+    if not _is_timezone(value):
         raise GraphQLError(
             f"Invalid timezone: {value}. Must be IANA timezone identifier "
             "(e.g., 'America/New_York', 'Europe/Paris')"
@@ -54,9 +62,8 @@ def parse_timezone_literal(ast: Any, _variables: dict[str, Any] | None = None) -
 TimezoneScalar = GraphQLScalarType(
     name="Timezone",
     description=(
-        "IANA timezone database identifier. "
-        "Format: Region/City or Region/City/Locality. "
-        "Examples: America/New_York, Europe/Paris, Asia/Tokyo, Pacific/Auckland. "
+        "IANA timezone database identifier, case-sensitive. "
+        "Examples: America/New_York, Europe/Paris, Etc/GMT+5, UTC. "
         "See: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones"
     ),
     serialize=serialize_timezone,
@@ -68,8 +75,9 @@ TimezoneScalar = GraphQLScalarType(
 class TimezoneField(str, ScalarMarker):
     """IANA timezone identifier for timezone-aware applications.
 
-    This scalar validates timezone identifiers from the IANA timezone database:
-    - Format: Region/City (e.g., America/New_York, Europe/Paris)
+    This scalar accepts the names in the IANA timezone database:
+    - Area/Location names (America/New_York, Europe/Paris) and the others
+      it holds (UTC, Etc/GMT+5); abbreviations like PST are not zones
     - Case-sensitive (standard capitalization required)
     - Handles daylight saving time transitions correctly
     - Better than UTC offsets (which don't handle DST)
@@ -91,7 +99,7 @@ class TimezoneField(str, ScalarMarker):
 
     def __new__(cls, value: str) -> Self:
         """Create a new TimezoneField instance with validation."""
-        if not _TIMEZONE_REGEX.match(value):
+        if not _is_timezone(value):
             raise ValueError(
                 f"Invalid timezone: {value}. Must be IANA timezone identifier "
                 "(e.g., 'America/New_York', 'Europe/Paris')"

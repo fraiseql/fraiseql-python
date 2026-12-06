@@ -8,8 +8,10 @@ from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
 
-# IATA flight number: 2 letters + 1-4 digits + optional letter
-_FLIGHT_NUMBER_REGEX = re.compile(r"^[A-Z]{2}[0-9]{1,4}[A-Z]?$")
+# IATA flight number: airline code + 1-4 digits + optional letter
+# IATA airline designator (two characters, at most one a digit: BA, U2, 9W),
+# a 1-4 digit flight number, and an optional suffix letter
+_FLIGHT_NUMBER_REGEX = re.compile(r"^(?:[A-Z]{2}|[A-Z][0-9]|[0-9][A-Z])[0-9]{1,4}[A-Z]?$")
 
 
 def serialize_flight_number(value: Any) -> str | None:
@@ -22,7 +24,8 @@ def serialize_flight_number(value: Any) -> str | None:
     if not _FLIGHT_NUMBER_REGEX.match(value_str):
         raise GraphQLError(
             f"Invalid flight number: {value}. Must be IATA format: "
-            "2 letters + 1-4 digits + optional letter (e.g., 'AA100', 'BA2276', 'DL1234A')"
+            "airline code (2 characters, at most one a digit) + 1-4 digits + optional letter "
+            "(e.g., 'AA100', 'U21234', 'DL1234A')"
         )
 
     return value_str
@@ -38,7 +41,8 @@ def parse_flight_number_value(value: Any) -> str:
     if not _FLIGHT_NUMBER_REGEX.match(value_upper):
         raise GraphQLError(
             f"Invalid flight number: {value}. Must be IATA format: "
-            "2 letters + 1-4 digits + optional letter (e.g., 'AA100', 'BA2276', 'DL1234A')"
+            "airline code (2 characters, at most one a digit) + 1-4 digits + optional letter "
+            "(e.g., 'AA100', 'U21234', 'DL1234A')"
         )
 
     return value_upper
@@ -56,7 +60,8 @@ FlightNumberScalar = GraphQLScalarType(
     name="FlightNumber",
     description=(
         "IATA flight number. "
-        "Format: 2 airline letters + 1-4 flight digits + optional suffix letter. "
+        "Format: 2-character airline code (at most one a digit) + 1-4 flight digits "
+        "+ optional suffix letter. "
         "Examples: AA100, BA2276, LH400, DL1234A. "
         "See: https://en.wikipedia.org/wiki/Flight_number"
     ),
@@ -99,7 +104,8 @@ class FlightNumberField(str, ScalarMarker):
         if not _FLIGHT_NUMBER_REGEX.match(value_upper):
             raise ValueError(
                 f"Invalid flight number: {value}. Must be IATA format: "
-                "2 letters + 1-4 digits + optional letter (e.g., 'AA100', 'BA2276', 'DL1234A')"
+                "airline code (2 characters, at most one a digit) + 1-4 digits + optional letter "
+                "(e.g., 'AA100', 'U21234', 'DL1234A')"
             )
 
         return super().__new__(cls, value_upper)

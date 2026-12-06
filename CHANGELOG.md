@@ -23,9 +23,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rejected, as input and as output, with the "up to 4 decimal places" error the
   scalar already gave for a string. A boolean is rejected too (`true` became `1`).
   Round amounts before they reach the API, or store them at the scalar's precision.
+- **Six scalars reject values they used to accept** (#614). `CUSIP`, `SEDOL` and
+  `LEI` now verify their check digits, as `ISIN`, `VIN` and `ContainerNumber`
+  already did. `Duration` rejects a duration with no component (`P`, `PT`,
+  `P1DT`). `Image` rejects a URL whose image extension appears only in its query
+  (`a.exe?x=.png`). `Timezone` accepts only names in the IANA tz database, so a
+  name that merely looked like one (`America/Nowhere`, `Europe/Pariss`) fails.
+  Check stored values with the scalar before upgrading if any came from outside
+  the API.
 
 ### Added
 
+- **`tzdata` is a dependency**, so the `Timezone` scalar checks names against the
+  same IANA database on every host, including the Alpine Docker image, which has
+  no system zone database.
 - **`register_type_for_view(..., order_by_columns=False)`** keeps `order_by` on the
   JSONB document for a view whose columns deliberately differ from its JSONB keys.
   `where` is not affected, so `paginate()` cursors on such a view compare the
@@ -52,6 +63,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Scalars accept the values their standard allows** (#614): `Timezone` takes
+  `UTC`, `Etc/GMT+5` and `America/Port-au-Prince`; `FlightNumber` an airline
+  code with a digit (`U21234`, `9W123`); `MimeType` a dotted subtype and
+  parameters (`application/vnd.api+json`, `text/html; charset=utf-8`);
+  `Duration` fractional seconds and a leading `-` (`PT0.5S`, `-P1D`); `Time`
+  fractional seconds (`14:30:00.123`); `LocaleCode` a script or a numeric region
+  (`zh-Hant-TW`, `es-419`); `File` an `s3`, `gs`, `ftp` or `sftp` URL; `Image` a
+  query string or fragment after the extension; `Latitude` and `Longitude` a JSON
+  number as well as a string.
 - **Every scalar marker in `fraiseql.types` builds** (#613). 42 of the 53 markers
   (`Money`, `Date`, `Percentage`, `URL`, `PhoneNumber`...) failed the schema build
   with `Unsupported output type`, as a field, an optional or list field, an input

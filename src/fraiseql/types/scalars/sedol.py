@@ -13,6 +13,19 @@ from fraiseql.types.definitions import ScalarMarker
 _SEDOL_REGEX = re.compile(r"^[B-DF-HJ-NP-TV-Z0-9]{6}[0-9]$")
 
 
+_SEDOL_WEIGHTS = (1, 3, 1, 7, 3, 9)
+
+
+def _is_valid_sedol(value: str) -> bool:
+    """Match the SEDOL pattern and its weighted modulus-10 check digit."""
+    if not _SEDOL_REGEX.match(value):
+        return False
+    total = sum(
+        int(char, 36) * weight for char, weight in zip(value[:6], _SEDOL_WEIGHTS, strict=True)
+    )
+    return (10 - total % 10) % 10 == int(value[6])
+
+
 def serialize_sedol(value: Any) -> str | None:
     """Serialize SEDOL to string."""
     if value is None:
@@ -20,7 +33,7 @@ def serialize_sedol(value: Any) -> str | None:
 
     value_str = str(value).upper()
 
-    if not _SEDOL_REGEX.match(value_str):
+    if not _is_valid_sedol(value_str):
         raise GraphQLError(
             f"Invalid SEDOL: {value}. Must be 7 characters (6 alphanumeric + 1 check digit) "
             "(e.g., '0263494')"
@@ -36,7 +49,7 @@ def parse_sedol_value(value: Any) -> str:
 
     value_upper = value.upper()
 
-    if not _SEDOL_REGEX.match(value_upper):
+    if not _is_valid_sedol(value_upper):
         raise GraphQLError(
             f"Invalid SEDOL: {value}. Must be 7 characters (6 alphanumeric + 1 check digit) "
             "(e.g., '0263494')"
@@ -92,7 +105,7 @@ class SEDOLField(str, ScalarMarker):
     def __new__(cls, value: str) -> Self:
         """Create a new SEDOLField instance with validation."""
         value_upper = value.upper()
-        if not _SEDOL_REGEX.match(value_upper):
+        if not _is_valid_sedol(value_upper):
             raise ValueError(
                 f"Invalid SEDOL: {value}. Must be 7 characters (6 alphanumeric + 1 check digit) "
                 "(e.g., '0263494')"

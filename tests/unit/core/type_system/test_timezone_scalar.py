@@ -40,15 +40,12 @@ class TestTimezoneSerialization:
 
     def test_serialize_invalid_timezone(self) -> None:
         """Test serializing invalid timezones raises error."""
-        # Abbreviations not supported
+        # Abbreviations are not zones (UTC and EST are)
         with pytest.raises(GraphQLError, match="Invalid timezone"):
-            serialize_timezone("EST")
+            serialize_timezone("CEST")
 
         with pytest.raises(GraphQLError, match="Invalid timezone"):
             serialize_timezone("PST")
-
-        with pytest.raises(GraphQLError, match="Invalid timezone"):
-            serialize_timezone("UTC")
 
         # Offsets not supported
         with pytest.raises(GraphQLError, match="Invalid timezone"):
@@ -92,7 +89,7 @@ class TestTimezoneParsing:
     def test_parse_invalid_timezone(self) -> None:
         """Test parsing invalid timezones raises error."""
         with pytest.raises(GraphQLError, match="Invalid timezone"):
-            parse_timezone_value("EST")
+            parse_timezone_value("CEST")
 
         with pytest.raises(GraphQLError, match="Invalid timezone"):
             parse_timezone_value("UTC+5")
@@ -130,7 +127,7 @@ class TestTimezoneField:
     def test_create_invalid_timezone_field(self) -> None:
         """Test creating TimezoneField with invalid values raises error."""
         with pytest.raises(ValueError, match="Invalid timezone"):
-            TimezoneField("EST")
+            TimezoneField("CEST")
 
         with pytest.raises(ValueError, match="Invalid timezone"):
             TimezoneField("UTC+5")
@@ -156,7 +153,7 @@ class TestTimezoneLiteralParsing:
     def test_parse_invalid_literal_format(self) -> None:
         """Test parsing invalid timezone format literals."""
         with pytest.raises(GraphQLError, match="Invalid timezone"):
-            parse_timezone_literal(StringValueNode(value="EST"))
+            parse_timezone_literal(StringValueNode(value="CEST"))
 
         with pytest.raises(GraphQLError, match="Invalid timezone"):
             parse_timezone_literal(StringValueNode(value="america/new_york"))

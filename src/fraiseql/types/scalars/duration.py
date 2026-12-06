@@ -9,9 +9,11 @@ from graphql.language import StringValueNode
 from fraiseql.types.definitions import ScalarMarker
 
 # ISO 8601 duration: P[n]Y[n]M[n]DT[n]H[n]M[n]S
+# ISO 8601 duration with at least one component, and at least one after "T".
+# Seconds may have a fraction (PT0.5S); a leading "-" negates it.
 _DURATION_REGEX = re.compile(
-    r"^P(?=\d+[YMWD])?(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?"
-    r"(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$"
+    r"^-?P(?!$)(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?"
+    r"(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:[.,]\d+)?S)?)?$"
 )
 
 
@@ -57,7 +59,8 @@ DurationScalar = GraphQLScalarType(
     name="Duration",
     description=(
         "Time duration in ISO 8601 format. "
-        "Format: P[n]Y[n]M[n]DT[n]H[n]M[n]S where components are optional. "
+        "Format: P[n]Y[n]M[n]W[n]DT[n]H[n]M[n]S with at least one component; "
+        "seconds may have a fraction. "
         "Examples: P1Y2M3DT4H5M6S (1y 2m 3d 4h 5m 6s), PT30M (30 minutes), P1D (1 day). "
         "Used for time intervals and scheduling. "
         "See: https://en.wikipedia.org/wiki/ISO_8601#Durations"
