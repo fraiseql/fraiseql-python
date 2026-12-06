@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   JSONB document, or a `json`/`point` column) now fails the query or sorts
   differently. Fix the registration, or pass `order_by_columns=False` to
   `register_type_for_view` to keep that view's sort on the JSONB document.
+- **`Money`, `Percentage` and `ExchangeRate` reject excess decimal places** (#613).
+  A number with more decimal places than the scalar holds (4, 2 and 8) used to be
+  rounded without an error: `Money` turned `1.23456` into `1.2346`. It is now
+  rejected, as input and as output, with the "up to 4 decimal places" error the
+  scalar already gave for a string. A boolean is rejected too (`true` became `1`).
+  Round amounts before they reach the API, or store them at the scalar's precision.
 
 ### Added
 
@@ -46,6 +52,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Every scalar marker in `fraiseql.types` builds** (#613). 42 of the 53 markers
+  (`Money`, `Date`, `Percentage`, `URL`, `PhoneNumber`...) failed the schema build
+  with `Unsupported output type`, as a field, an optional or list field, an input
+  field, an argument or a where filter. Each maps to its own scalar; `Date` and
+  `DateTime` share theirs with `datetime.date` and `datetime.datetime`, and `Time`
+  maps to the `Time` scalar (`datetime.time` stays a `String`).
+- **Number-like scalars filter as numbers** (#613). `Money`, `Percentage`,
+  `ExchangeRate`, `Latitude` and `Longitude` filter with `DecimalFilter`, so
+  `gt: "9"` casts the JSONB value to `numeric` instead of comparing text (where
+  `"10" < "9"`). `Date` filters with `DateFilter`.
+- **`Latitude` and `Longitude` serialize a small float** (#613): a JSONB
+  `0.00001` became `"1e-05"` and failed the scalar's own pattern.
+- **A query with several root fields keeps every digit of a JSONB number** (#613).
+  Each field's rows were decoded with `json.loads` before the Rust merge, so a
+  number a float can't hold (`123456789012345.1234`) reached the client as
+  `123456789012345.12`. Such a number is now decoded as a `Decimal` and written
+  back exactly; a query with one root field already passed the digits through.
 - **An aggregated `find()` sorts on a JSONB dimension or a measure** (#610).
   `order_by` rendered its own JSONB extraction (`data -> 'field'`), which an
   aggregated query neither groups nor aggregates, so PostgreSQL rejected it with

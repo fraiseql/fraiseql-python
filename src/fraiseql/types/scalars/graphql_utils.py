@@ -26,21 +26,61 @@ from graphql import (
     GraphQLString,
 )
 
+from .airport_code import AirportCodeField, AirportCodeScalar
+from .api_key import ApiKeyField, ApiKeyScalar
 from .cidr import CIDRField, CIDRScalar
+from .color import ColorField, ColorScalar
+from .container_number import ContainerNumberField, ContainerNumberScalar
 from .coordinates import CoordinateField, CoordinateScalar
-from .date import DateScalar
+from .currency_code import CurrencyCodeField, CurrencyCodeScalar
+from .cusip import CUSIPField, CUSIPScalar
+from .date import DateField, DateScalar
 from .daterange import DateRangeField, DateRangeScalar
-from .datetime import DateTimeScalar
+from .datetime import DateTimeField, DateTimeScalar
 from .decimal import DecimalScalar
+from .domain_name import DomainNameField, DomainNameScalar
+from .duration import DurationField, DurationScalar
 from .email_address import EmailAddressField, EmailAddressScalar
+from .exchange_code import ExchangeCodeField, ExchangeCodeScalar
+from .exchange_rate import ExchangeRateField, ExchangeRateScalar
+from .file import FileField, FileScalar
+from .flight_number import FlightNumberField, FlightNumberScalar
+from .hash_sha256 import HashSHA256Field, HashSHA256Scalar
 from .hostname import HostnameField, HostnameScalar
+from .html import HTMLField, HTMLScalar
+from .iban import IBANField, IBANScalar
 from .id_scalar import ID
+from .image import ImageField, ImageScalar
 from .ip_address import IpAddressField, IpAddressScalar, SubnetMaskScalar
+from .isin import ISINField, ISINScalar
 from .json import JSONField, JSONScalar
+from .language_code import LanguageCodeField, LanguageCodeScalar
+from .latitude import LatitudeField, LatitudeScalar
+from .lei import LEIField, LEIScalar
+from .license_plate import LicensePlateField, LicensePlateScalar
+from .locale_code import LocaleCodeField, LocaleCodeScalar
+from .longitude import LongitudeField, LongitudeScalar
 from .ltree import LTreeField, LTreeScalar
 from .mac_address import MacAddressField, MacAddressScalar
+from .markdown import MarkdownField, MarkdownScalar
+from .mic import MICField, MICScalar
+from .mime_type import MimeTypeField, MimeTypeScalar
+from .money import MoneyField, MoneyScalar
+from .percentage import PercentageField, PercentageScalar
+from .phone_number import PhoneNumberField, PhoneNumberScalar
 from .port import PortField, PortScalar
+from .port_code import PortCodeField, PortCodeScalar
+from .postal_code import PostalCodeField, PostalCodeScalar
+from .sedol import SEDOLField, SEDOLScalar
+from .semantic_version import SemanticVersionField, SemanticVersionScalar
+from .slug import SlugField, SlugScalar
+from .stock_symbol import StockSymbolField, StockSymbolScalar
+from .time import TimeField, TimeScalar
+from .timezone import TimezoneField, TimezoneScalar
+from .tracking_number import TrackingNumberField, TrackingNumberScalar
+from .url import URLField, URLScalar
 from .uuid import UUIDField, UUIDScalar
+from .vin import VINField, VINScalar
 
 
 def convert_scalar_to_graphql(typ: type) -> GraphQLScalarType:
@@ -82,6 +122,49 @@ def convert_scalar_to_graphql(typ: type) -> GraphQLScalarType:
         LTreeField: LTreeScalar,
         MacAddressField: MacAddressScalar,
         PortField: PortScalar,
+        # Every marker exported from fraiseql.types maps to its own scalar
+        AirportCodeField: AirportCodeScalar,
+        ApiKeyField: ApiKeyScalar,
+        CUSIPField: CUSIPScalar,
+        ColorField: ColorScalar,
+        ContainerNumberField: ContainerNumberScalar,
+        CurrencyCodeField: CurrencyCodeScalar,
+        DateField: DateScalar,
+        DateTimeField: DateTimeScalar,
+        DomainNameField: DomainNameScalar,
+        DurationField: DurationScalar,
+        ExchangeCodeField: ExchangeCodeScalar,
+        ExchangeRateField: ExchangeRateScalar,
+        FileField: FileScalar,
+        FlightNumberField: FlightNumberScalar,
+        HTMLField: HTMLScalar,
+        HashSHA256Field: HashSHA256Scalar,
+        IBANField: IBANScalar,
+        ISINField: ISINScalar,
+        ImageField: ImageScalar,
+        LEIField: LEIScalar,
+        LanguageCodeField: LanguageCodeScalar,
+        LatitudeField: LatitudeScalar,
+        LicensePlateField: LicensePlateScalar,
+        LocaleCodeField: LocaleCodeScalar,
+        LongitudeField: LongitudeScalar,
+        MICField: MICScalar,
+        MarkdownField: MarkdownScalar,
+        MimeTypeField: MimeTypeScalar,
+        MoneyField: MoneyScalar,
+        PercentageField: PercentageScalar,
+        PhoneNumberField: PhoneNumberScalar,
+        PortCodeField: PortCodeScalar,
+        PostalCodeField: PostalCodeScalar,
+        SEDOLField: SEDOLScalar,
+        SemanticVersionField: SemanticVersionScalar,
+        SlugField: SlugScalar,
+        StockSymbolField: StockSymbolScalar,
+        TimeField: TimeScalar,
+        TimezoneField: TimezoneScalar,
+        TrackingNumberField: TrackingNumberScalar,
+        URLField: URLScalar,
+        VINField: VINScalar,
         # Note: tuple and list are too generic to map to specific scalars
     }
 

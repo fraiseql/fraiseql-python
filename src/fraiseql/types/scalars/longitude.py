@@ -1,12 +1,15 @@
 """Longitude scalar type for geographic coordinate validation."""
 
 import re
+from decimal import Decimal
 from typing import Any, Self
 
 from graphql import GraphQLError, GraphQLScalarType
 from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
+
+from ._fixed_point import fixed_point_text
 
 # Longitude: -180 to 180, up to 8 decimal places
 _LONGITUDE_REGEX = re.compile(r"^-?180(?:\.0{1,8})?$|^-?(?:1[0-7]|[1-9])?\d(?:\.\d{1,8})?$")
@@ -17,7 +20,10 @@ def serialize_longitude(value: Any) -> str | None:
     if value is None:
         return None
 
-    value_str = str(value)
+    if isinstance(value, (int, float, Decimal)):
+        value_str = fixed_point_text(value, 8) or ""  # "" fails the pattern
+    else:
+        value_str = str(value)
 
     if not _LONGITUDE_REGEX.match(value_str):
         raise GraphQLError(

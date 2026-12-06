@@ -132,8 +132,8 @@ Coordinates and individual latitude/longitude components.
 | Scalar | Python import | GraphQL type | Description / validation | Example |
 |--------|---------------|--------------|--------------------------|---------|
 | `Coordinate` | `from fraiseql.types import Coordinate` | `Coordinate` | Lat/lng pair; serialized as `{lat, lng}`. | `37.7749,-122.4194` |
-| `Latitude` | `from fraiseql.types import Latitude` | `Latitude` | Decimal degrees, -90.0 to +90.0. | `40.7128` |
-| `Longitude` | `from fraiseql.types import Longitude` | `Longitude` | Decimal degrees, -180.0 to +180.0. | `-74.0060` |
+| `Latitude` | `from fraiseql.types import Latitude` | `Latitude` | Decimal degrees, -90.0 to +90.0, up to 8 fractional digits; input is a string. | `"40.7128"` |
+| `Longitude` | `from fraiseql.types import Longitude` | `Longitude` | Decimal degrees, -180.0 to +180.0, up to 8 fractional digits; input is a string. | `"-74.0060"` |
 
 ---
 
@@ -143,10 +143,10 @@ Monetary values, currencies, percentages, and exchange rates.
 
 | Scalar | Python import | GraphQL type | Description / validation | Example |
 |--------|---------------|--------------|--------------------------|---------|
-| `Money` | `from fraiseql.types import Money` | `Money` | Fixed-precision decimal amount (4 fractional digits). | `123.45` → `123.4500` |
+| `Money` | `from fraiseql.types import Money` | `Money` | Decimal amount, up to 15 integer and 4 fractional digits; more fractional digits are rejected, not rounded. | `123.45`, `-999.9999` |
 | `CurrencyCode` | `from fraiseql.types import CurrencyCode` | `CurrencyCode` | ISO 4217 three-letter code; uppercased. | `USD`, `EUR` |
-| `Percentage` | `from fraiseql.types import Percentage` | `Percentage` | Decimal 0.00–100.00 (direct percentage). | `25.5` |
-| `ExchangeRate` | `from fraiseql.types import ExchangeRate` | `ExchangeRate` | High-precision conversion rate. | `1.23456789` |
+| `Percentage` | `from fraiseql.types import Percentage` | `Percentage` | Decimal 0.00–100.00 (direct percentage), up to 2 fractional digits. | `25.5` |
+| `ExchangeRate` | `from fraiseql.types import ExchangeRate` | `ExchangeRate` | Positive conversion rate, up to 12 integer and 8 fractional digits. | `1.23456789` |
 
 ---
 
@@ -158,7 +158,7 @@ URLs, slugs, colors, markup, and version strings.
 |--------|---------------|--------------|--------------------------|---------|
 | `URL` | `from fraiseql.types import URL` | `URL` | RFC 3986 URL (also listed under core). | `https://example.com/path` |
 | `Slug` | `from fraiseql.types import Slug` | `Slug` | Lowercase URL-friendly identifier; no leading/trailing or repeated hyphens. | `my-blog-post` |
-| `Color` | `from fraiseql.types import Color` | `Color` | Hex color `#RGB` or `#RRGGBB`; lowercased. | `#3366cc` |
+| `Color` | `from fraiseql.types import Color` | `Color` | Hex color `#RGB` or `#RRGGBB`, case kept. | `#3366cc` |
 | `Markdown` | `from fraiseql.types import Markdown` | `Markdown` | Markdown text (GitHub-flavored). | `# Title\n\nBody` |
 | `HTML` | `from fraiseql.types import HTML` | `HTML` | Raw HTML content; sanitize on display. | `<p>Hello</p>` |
 | `MimeType` | `from fraiseql.types import MimeType` | `MimeType` | RFC 6838 media type `type/subtype`. | `application/json` |
@@ -190,9 +190,9 @@ Codes for travel, shipping, and vehicles.
 | Scalar | Python import | GraphQL type | Description / validation | Example |
 |--------|---------------|--------------|--------------------------|---------|
 | `AirportCode` | `from fraiseql.types import AirportCode` | `AirportCode` | IATA 3-letter airport code; uppercased. | `LAX`, `LHR` |
-| `PortCode` | `from fraiseql.types import PortCode` | `PortCode` | Shipping port identifier (e.g. UN/LOCODE). | `USLA`, `JPTYO` |
+| `PortCode` | `from fraiseql.types import PortCode` | `PortCode` | UN/LOCODE port code, 5 characters. | `USLAX`, `JPTYO` |
 | `FlightNumber` | `from fraiseql.types import FlightNumber` | `FlightNumber` | Airline + numeric flight designator. | `BA117`, `AF1680` |
-| `ContainerNumber` | `from fraiseql.types import ContainerNumber` | `ContainerNumber` | ISO 6346 shipping-container number. | `MSCU1234565` |
+| `ContainerNumber` | `from fraiseql.types import ContainerNumber` | `ContainerNumber` | ISO 6346 shipping-container number; check digit. | `CSQU3054383` |
 | `TrackingNumber` | `from fraiseql.types import TrackingNumber` | `TrackingNumber` | Carrier shipment tracking number. | `1Z999AA10123456784` |
 | `LicensePlate` | `from fraiseql.types import LicensePlate` | `LicensePlate` | Vehicle registration plate (format varies by country). | `AB19 CDZ` |
 | `VIN` | `from fraiseql.types import VIN` | `VIN` | ISO 3779/3780 vehicle ID, 17 chars; check digit. | `1HGBH41JXMN109186` |
@@ -210,14 +210,29 @@ Durations, ranges, contact details, localization, files, and security values.
 | `PhoneNumber` | `from fraiseql.types import PhoneNumber` | `PhoneNumber` | E.164 international phone number. | `+14155552671` |
 | `PostalCode` | `from fraiseql.types import PostalCode` | `PostalCode` | International postal code (flexible format). | `90210`, `SW1A 1AA` |
 | `LanguageCode` | `from fraiseql.types import LanguageCode` | `LanguageCode` | ISO 639-1 two-letter language code; lowercased. | `en`, `fr` |
-| `LocaleCode` | `from fraiseql.types import LocaleCode` | `LocaleCode` | BCP 47 locale identifier. | `en-US`, `zh-Hant-TW` |
-| `Timezone` | `from fraiseql.types import Timezone` | `Timezone` | IANA timezone identifier (case-sensitive). | `Europe/Paris`, `UTC` |
-| `File` | `from fraiseql.types import File` | `File` | File reference (URL or path). | `s3://bucket/doc.pdf` |
+| `LocaleCode` | `from fraiseql.types import LocaleCode` | `LocaleCode` | Language with an optional region, `ll` or `ll-RR` (BCP 47 subset). | `en`, `en-US` |
+| `Timezone` | `from fraiseql.types import Timezone` | `Timezone` | IANA `Area/Location` identifier (case-sensitive). | `Europe/Paris`, `America/New_York` |
+| `File` | `from fraiseql.types import File` | `File` | File reference: an HTTP(S) URL or a path, with an extension. | `https://cdn.example.com/doc.pdf` |
 | `Image` | `from fraiseql.types import Image` | `Image` | Image URL or path; extension-validated. | `/uploads/avatar.png` |
 | `HashSHA256` | `from fraiseql.types import HashSHA256` | `HashSHA256` | 64-character SHA-256 hex digest. | `e3b0c442...b7852b855` |
 | `ApiKey` | `from fraiseql.types import ApiKey` | `ApiKey` | API key / access token, 16–128 chars. Treat as sensitive. | `sk_live_ABC123xyz-def456` |
 
 ---
+
+## Filtering
+
+A type's generated `WhereInput` filters each scalar field by what the value is:
+
+| Scalar | Filter | Compares |
+|--------|--------|----------|
+| `Money`, `Percentage`, `ExchangeRate`, `Latitude`, `Longitude` | `DecimalFilter` | As numbers: the JSONB value is cast to `numeric`, so `9 < 10 < 100` |
+| `Date` | `DateFilter` | As dates |
+| `DateTime` | `DateTimeFilter` | As timestamps |
+| `IpAddress`, `CIDR` | `NetworkAddressFilter` | As `inet` (subnets, private/public ranges) |
+| `MacAddress`, `LTree`, `DateRange`, `Coordinate` | Their own filter | With the PostgreSQL type's operators |
+| Every other scalar | `StringFilter` | As text |
+
+A `DecimalFilter` operand is a string or a number (`{amount: {gt: "9.99"}}`).
 
 ## Validation and serialization
 
@@ -225,6 +240,10 @@ Durations, ranges, contact details, localization, files, and security values.
   returned as GraphQL errors before any database access.
 - Output values are serialized to their canonical string/JSON form (for example, MAC
   addresses normalize to colon form and currency codes to uppercase).
+- In HTTP mode each value reaches the client as the view's JSONB holds it: a
+  `Money` stored as a JSONB number reaches the client as a JSON number, with every digit
+  PostgreSQL wrote. Emit the column as text in the view (`'amount', amount::text`) to
+  send a string.
 - Because read data lives in a JSONB `data` column, scalar values round-trip as JSON; use
   the corresponding PostgreSQL operators (for example `ltree`, `inet`, range operators)
   inside your `v_`/`tv_` view SQL when you need server-side filtering.
