@@ -32,7 +32,7 @@ class TestFlightNumberSerialization:
         """Test serializing invalid flight numbers raises error."""
         # Wrong airline code
         with pytest.raises(GraphQLError, match="Invalid flight number"):
-            serialize_flight_number("A100")  # Too short airline code
+            serialize_flight_number("12100")  # An airline code is not two digits
 
         with pytest.raises(GraphQLError, match="Invalid flight number"):
             serialize_flight_number("AAA100")  # Too long airline code
@@ -67,7 +67,7 @@ class TestFlightNumberParsing:
     def test_parse_invalid_flight_number(self) -> None:
         """Test parsing invalid flight numbers raises error."""
         with pytest.raises(GraphQLError, match="Invalid flight number"):
-            parse_flight_number_value("A100")
+            parse_flight_number_value("12100")
 
         with pytest.raises(GraphQLError, match="Invalid flight number"):
             parse_flight_number_value("AAA100")
@@ -114,7 +114,7 @@ class TestFlightNumberField:
     def test_create_invalid_flight_number_field(self) -> None:
         """Test creating FlightNumberField with invalid values raises error."""
         with pytest.raises(ValueError, match="Invalid flight number"):
-            FlightNumberField("A100")
+            FlightNumberField("12100")
 
         with pytest.raises(ValueError, match="Invalid flight number"):
             FlightNumberField("AAA100")
@@ -138,7 +138,7 @@ class TestFlightNumberLiteralParsing:
     def test_parse_invalid_literal_format(self) -> None:
         """Test parsing invalid flight number format literals."""
         with pytest.raises(GraphQLError, match="Invalid flight number"):
-            parse_flight_number_literal(StringValueNode(value="A100"))
+            parse_flight_number_literal(StringValueNode(value="12100"))
 
         with pytest.raises(GraphQLError, match="Invalid flight number"):
             parse_flight_number_literal(StringValueNode(value="AAA100"))

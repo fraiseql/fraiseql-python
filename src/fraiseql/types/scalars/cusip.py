@@ -12,6 +12,19 @@ from fraiseql.types.definitions import ScalarMarker
 _CUSIP_REGEX = re.compile(r"^[0-9]{3}[A-Z0-9]{5}[0-9]$")
 
 
+def _is_valid_cusip(value: str) -> bool:
+    """Match the CUSIP pattern and its modulus-10 "double-add-double" check digit."""
+    if not _CUSIP_REGEX.match(value):
+        return False
+    total = 0
+    for position, char in enumerate(value[:8]):
+        number = int(char, 36)  # 0-9, then A=10 ... Z=35
+        if position % 2:
+            number *= 2
+        total += number // 10 + number % 10
+    return (10 - total % 10) % 10 == int(value[8])
+
+
 def serialize_cusip(value: Any) -> str | None:
     """Serialize CUSIP to string."""
     if value is None:
@@ -19,7 +32,7 @@ def serialize_cusip(value: Any) -> str | None:
 
     value_str = str(value).upper()
 
-    if not _CUSIP_REGEX.match(value_str):
+    if not _is_valid_cusip(value_str):
         raise GraphQLError(
             f"Invalid CUSIP: {value}. Must be 9 characters "
             "(3 digits + 5 alphanumeric + 1 check digit) (e.g., '037833100')"
@@ -35,7 +48,7 @@ def parse_cusip_value(value: Any) -> str:
 
     value_upper = value.upper()
 
-    if not _CUSIP_REGEX.match(value_upper):
+    if not _is_valid_cusip(value_upper):
         raise GraphQLError(
             f"Invalid CUSIP: {value}. Must be 9 characters "
             "(3 digits + 5 alphanumeric + 1 check digit) (e.g., '037833100')"
@@ -90,7 +103,7 @@ class CUSIPField(str, ScalarMarker):
     def __new__(cls, value: str) -> Self:
         """Create a new CUSIPField instance with validation."""
         value_upper = value.upper()
-        if not _CUSIP_REGEX.match(value_upper):
+        if not _is_valid_cusip(value_upper):
             raise ValueError(
                 f"Invalid CUSIP: {value}. Must be 9 characters "
                 "(3 digits + 5 alphanumeric + 1 check digit) (e.g., '037833100')"

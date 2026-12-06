@@ -15,15 +15,19 @@ from ._fixed_point import fixed_point_text
 _LATITUDE_REGEX = re.compile(r"^-?90(?:\.0{1,8})?$|^-?[1-8]?\d(?:\.\d{1,8})?$")
 
 
+def _as_text(value: Any) -> str:
+    """A number in fixed point (never 1e-05); anything else as its text."""
+    if isinstance(value, int | float | Decimal):
+        return fixed_point_text(value, 8) or ""  # "" fails the pattern
+    return str(value)
+
+
 def serialize_latitude(value: Any) -> str | None:
     """Serialize latitude to string."""
     if value is None:
         return None
 
-    if isinstance(value, (int, float, Decimal)):
-        value_str = fixed_point_text(value, 8) or ""  # "" fails the pattern
-    else:
-        value_str = str(value)
+    value_str = _as_text(value)
 
     if not _LATITUDE_REGEX.match(value_str):
         raise GraphQLError(
@@ -35,10 +39,11 @@ def serialize_latitude(value: Any) -> str | None:
 
 
 def parse_latitude_value(value: Any) -> str:
-    """Parse latitude from variable value."""
-    if not isinstance(value, str):
-        raise GraphQLError(f"Latitude must be a string, got {type(value).__name__}")
+    """Parse latitude from variable value: a string or a number."""
+    if not isinstance(value, str | int | float | Decimal):
+        raise GraphQLError(f"Latitude must be a string or a number, got {type(value).__name__}")
 
+    value = _as_text(value)
     if not _LATITUDE_REGEX.match(value):
         raise GraphQLError(
             f"Invalid latitude: {value}. Must be between -90 and 90 "
@@ -91,8 +96,9 @@ class LatitudeField(str, ScalarMarker):
 
     __slots__ = ()
 
-    def __new__(cls, value: str) -> Self:
+    def __new__(cls, value: str | float | Decimal) -> Self:
         """Create a new LatitudeField instance with validation."""
+        value = _as_text(value)
         if not _LATITUDE_REGEX.match(value):
             raise ValueError(
                 f"Invalid latitude: {value}. Must be between -90 and 90 "

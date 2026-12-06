@@ -12,12 +12,14 @@ from fraiseql.types.definitions import ScalarMarker
 # Basic validation: not empty, reasonable length, no dangerous characters
 _FILE_REGEX = re.compile(
     r"^(?:"  # Start of non-capturing group
-    r"https?://.+"  # URL with protocol
+    r"(?:https?|s3|gs|ftp|sftp)://.+"  # URL with a storage or transfer scheme
     r"|"  # OR
     r"(?:\./|/|\.\./|\.\./\.\./)?[^\x00-\x1f\x7f-\x9f<>:\"|?*\x00]+"  # File path
     r")$",
     re.IGNORECASE,
 )
+
+_FILE_RULE = "Must be a file path or an http, https, s3, gs, ftp or sftp URL"
 
 
 def serialize_file(value: Any) -> str | None:
@@ -28,7 +30,7 @@ def serialize_file(value: Any) -> str | None:
     value_str = str(value)
 
     if not _FILE_REGEX.match(value_str):
-        raise GraphQLError(f"Invalid file: {value}. Must be valid file path or URL")
+        raise GraphQLError(f"Invalid file: {value}. {_FILE_RULE}")
 
     return value_str
 
@@ -39,7 +41,7 @@ def parse_file_value(value: Any) -> str:
         raise GraphQLError(f"File must be a string, got {type(value).__name__}")
 
     if not _FILE_REGEX.match(value):
-        raise GraphQLError(f"Invalid file: {value}. Must be valid file path or URL")
+        raise GraphQLError(f"Invalid file: {value}. {_FILE_RULE}")
 
     return value
 
@@ -89,5 +91,5 @@ class FileField(str, ScalarMarker):
     def __new__(cls, value: str) -> Self:
         """Create a new FileField instance with validation."""
         if not _FILE_REGEX.match(value):
-            raise ValueError(f"Invalid file: {value}. Must be valid file path or URL")
+            raise ValueError(f"Invalid file: {value}. {_FILE_RULE}")
         return super().__new__(cls, value)

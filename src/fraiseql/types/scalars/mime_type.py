@@ -8,9 +8,14 @@ from graphql.language import StringValueNode
 
 from fraiseql.types.definitions import ScalarMarker
 
-# MIME type: type/subtype format
+# MIME type: type/subtype, with optional parameters
+# RFC 6838 type/subtype names (vnd.api+json), then optional RFC 9110
+# parameters (; charset=utf-8), each a token or a quoted string
+_MIME_NAME = r"[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}"
+_MIME_TOKEN = r"[A-Za-z0-9!#$%&'*+.^_`|~-]+"
 _MIME_TYPE_REGEX = re.compile(
-    r"^[a-zA-Z][a-zA-Z0-9][a-zA-Z0-9!#$&^_-]*\/[a-zA-Z][a-zA-Z0-9][a-zA-Z0-9!#$&^_-]*(?:\+[a-zA-Z][a-zA-Z0-9][a-zA-Z0-9!#$&^_-]*)?$"
+    rf"^{_MIME_NAME}/{_MIME_NAME}"
+    rf"""(?:\s*;\s*{_MIME_TOKEN}=(?:{_MIME_TOKEN}|"(?:[^"\\\r\n]|\\.)*"))*$"""
 )
 
 

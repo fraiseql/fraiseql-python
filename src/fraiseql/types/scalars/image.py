@@ -11,15 +11,11 @@ from fraiseql.types.definitions import ScalarMarker
 # Image file extensions (common web formats)
 _IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".bmp", ".tiff", ".tif"}
 
-# URL or file path with image extension
+# A URL whose path ends in an image extension, before any query or fragment
+# (a.png?w=100), or a file path ending in one
+_IMAGE_EXT = "|".join(ext[1:] for ext in sorted(_IMAGE_EXTENSIONS))
 _IMAGE_REGEX = re.compile(
-    r"^(?:"  # Start of non-capturing group for URL or path
-    r"https?://.*\.(?:"
-    + "|".join(ext[1:] for ext in _IMAGE_EXTENSIONS)
-    + r")"  # URL with extension
-    r"|"  # OR
-    r".*\.(?:" + "|".join(ext[1:] for ext in _IMAGE_EXTENSIONS) + r")"  # Path with extension
-    r")$",
+    rf"^(?:https?://[^?#]*\.(?:{_IMAGE_EXT})(?:[?#].*)?|[^?#]*\.(?:{_IMAGE_EXT}))$",
     re.IGNORECASE,
 )
 
