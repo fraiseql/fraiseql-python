@@ -100,6 +100,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   An aggregation alias written in camelCase (`totalCount`) matches its
   snake_cased sort key.
 
+### Security
+
+- Raised the `soupsieve` floor to `>=4.0.0` (locked at 4.1.4, with
+  `beautifulsoup4` 4.15.0), resolving GHSA-4j63-6c4x-wfg4, GHSA-7g44-g9rc-x53w,
+  GHSA-6655-6qjp-jx7x and GHSA-mmhr-3c5m-f64f. It is only in the docs tooling
+  (`mkdocs-mermaid2-plugin`), so the package itself is unaffected.
+
 ## [1.31.2] - 2026-11-05
 
 ### Changed
