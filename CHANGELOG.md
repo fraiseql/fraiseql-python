@@ -99,6 +99,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `UNION` path already did. A JSONB dimension sorts as text, as it is grouped.
   An aggregation alias written in camelCase (`totalCount`) matches its
   snake_cased sort key.
+- **The Rust JWT validator verifies signatures** (#617). `fraiseql_rs` built
+  `jsonwebtoken` 12 without a crypto backend, which has been opt-in since
+  jsonwebtoken 10, so verifying any token panicked ("Could not automatically
+  determine the process-level CryptoProvider"). It now enables the pure-Rust
+  `rust_crypto` backend. FraiseQL's Python auth does not call this validator, so
+  only code using `fraiseql_rs` `PyAuthProvider` directly was affected.
 
 ### Security
 

@@ -76,8 +76,13 @@ impl JWTValidator {
         // Get JWK from cache or fetch
         let jwk = self.jwks_cache.get_jwk(&kid, &self.jwks_url, &self.http_client).await?;
 
+        self.verify(token, &jwk)
+    }
+
+    /// Verify a token's RS256 signature against `jwk`, then its issuer, audience and expiry.
+    fn verify(&self, token: &str, jwk: &Jwk) -> Result<Claims> {
         // Use built-in JWK to DecodingKey conversion
-        let decoding_key = DecodingKey::from_jwk(&jwk)
+        let decoding_key = DecodingKey::from_jwk(jwk)
             .map_err(|e| AuthError::InvalidToken(format!("Invalid JWK: {}", e)))?;
 
         // Set up validation
@@ -167,6 +172,64 @@ impl JWKSCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An RSA public JWK (kid `test-key`) and tokens signed for issuer
+    /// `https://issuer.example/` and audience `api`: `valid` by its private key,
+    /// `foreign` by another key, `expired` by its key but past `exp`.
+    const FIXTURES: &str = include_str!("testdata/rs256.json");
+
+    fn fixture(name: &str) -> serde_json::Value {
+        serde_json::from_str::<serde_json::Value>(FIXTURES).unwrap()[name].clone()
+    }
+
+    fn token(name: &str) -> String {
+        fixture(name).as_str().unwrap().to_string()
+    }
+
+    fn validator(audience: &str) -> JWTValidator {
+        JWTValidator::new(
+            "https://issuer.example/".to_string(),
+            vec![audience.to_string()],
+            "https://issuer.example/.well-known/jwks.json".to_string(),
+        )
+        .unwrap()
+    }
+
+    fn jwk() -> Jwk {
+        serde_json::from_value(fixture("jwk")).unwrap()
+    }
+
+    #[test]
+    fn test_verify_accepts_a_token_signed_by_the_key() {
+        let claims = validator("api").verify(&token("valid"), &jwk()).unwrap();
+
+        assert_eq!(claims.sub, "user-1");
+        assert_eq!(claims.custom["tenant_id"], "t-1");
+    }
+
+    #[test]
+    fn test_verify_rejects_a_token_signed_by_another_key() {
+        let err = validator("api").verify(&token("foreign"), &jwk()).unwrap_err();
+
+        assert!(
+            matches!(err, AuthError::InvalidToken(ref m) if m.contains("InvalidSignature")),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn test_verify_rejects_an_expired_token() {
+        let err = validator("api").verify(&token("expired"), &jwk()).unwrap_err();
+
+        assert!(matches!(err, AuthError::TokenExpired), "{err}");
+    }
+
+    #[test]
+    fn test_verify_rejects_another_audience() {
+        let err = validator("other").verify(&token("valid"), &jwk()).unwrap_err();
+
+        assert!(matches!(err, AuthError::InvalidAudience), "{err}");
+    }
 
     #[test]
     fn test_https_validation() {
