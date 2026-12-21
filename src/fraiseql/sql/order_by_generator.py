@@ -82,10 +82,57 @@ def unpack_vector_operand(value: Any) -> Any:
 
 @fraise_enum
 class OrderDirection(Enum):
-    """Order direction for sorting."""
+    """Order direction for sorting, with an optional placement of missing values.
+
+    Without a placement, where rows with no value land depends on how the field is
+    stored. ``NULLS_FIRST`` / ``NULLS_LAST`` puts them at that end.
+    """
 
     ASC = "asc"
     DESC = "desc"
+    ASC_NULLS_FIRST = "asc_nulls_first"
+    ASC_NULLS_LAST = "asc_nulls_last"
+    DESC_NULLS_FIRST = "desc_nulls_first"
+    DESC_NULLS_LAST = "desc_nulls_last"
+
+    @property
+    def base(self) -> Literal["ASC", "DESC"]:
+        """The direction without its null placement."""
+        return "ASC" if self.name.startswith("ASC") else "DESC"
+
+    @property
+    def nulls(self) -> Literal["FIRST", "LAST"] | None:
+        """The requested null placement, or None to leave it to PostgreSQL."""
+        if self.name.endswith("_NULLS_FIRST"):
+            return "FIRST"
+        if self.name.endswith("_NULLS_LAST"):
+            return "LAST"
+        return None
+
+
+def _normalize_order_direction(direction: Any) -> OrderDirection:
+    """Convert a direction (``OrderDirection``, enum-like, or string) to ``OrderDirection``.
+
+    A string, or the value of an enum-like, is read in any case and in either
+    spelling: ``"DESC_NULLS_LAST"`` or ``"DESC NULLS LAST"``. Anything else
+    raises: it used to read as DESC (any string but "ASC", any enum value but
+    "asc") or ASC (anything else), which sorted the rows the wrong way without
+    a word.
+
+    Raises:
+        ValueError: The direction is not one of ``OrderDirection``'s.
+    """
+    if isinstance(direction, OrderDirection):
+        return direction
+    raw = direction.value if hasattr(direction, "value") else direction  # Enum-like
+    if isinstance(raw, str):
+        try:
+            return OrderDirection("_".join(raw.lower().split()))
+        except ValueError:
+            pass
+    accepted = ", ".join(repr(member.name) for member in OrderDirection)
+    msg = f"order_by: cannot read a sort direction from {direction!r}; use one of {accepted}"
+    raise ValueError(msg)
 
 
 @dataclass(frozen=True)
