@@ -19,7 +19,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4635,6 +4635,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#rows-without-a-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rows Without a Value
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#collation-support" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4973,6 +4984,46 @@ arguments above.</p>
 <li>Types with vector/embedding fields (e.g., <code>list[float]</code> fields named <code>embedding</code>, <code>vector</code>, etc.)</li>
 <li>These types use <code>VectorOrderBy</code> which requires special distance-based ordering</li>
 </ul>
+<h3 id="rows-without-a-value">Rows Without a Value<a class="headerlink" href="#rows-without-a-value" title="Permanent link">&para;</a></h3>
+<p>With <code>ASC</code> or <code>DESC</code>, where rows without a value land
+<a href="../database-api/#rows-without-a-value">depends on how the field is stored</a>. To choose,
+add the placement to the direction:</p>
+<table>
+<thead>
+<tr>
+<th>Direction</th>
+<th>Order</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ASC_NULLS_FIRST</code></td>
+<td>Missing values, then ascending</td>
+</tr>
+<tr>
+<td><code>ASC_NULLS_LAST</code></td>
+<td>Ascending, then missing values</td>
+</tr>
+<tr>
+<td><code>DESC_NULLS_FIRST</code></td>
+<td>Missing values, then descending</td>
+</tr>
+<tr>
+<td><code>DESC_NULLS_LAST</code></td>
+<td>Descending, then missing values</td>
+</tr>
+</tbody>
+</table>
+<p>Most recent first, with the users who never logged in at the end:</p>
+<div class="highlight"><pre><span></span><code><span class="k">query</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">users</span><span class="p">(</span><span class="n">orderBy</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="n">lastLogin</span><span class="p">:</span><span class="w"> </span><span class="no">DESC_NULLS_LAST</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="no">ASC</span><span class="w"> </span><span class="p">}])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">id</span>
+<span class="w">    </span><span class="n">lastLogin</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Rows without a value are equal to each other, so add a second key when their order
+matters.</p>
 <h3 id="collation-support">Collation Support<a class="headerlink" href="#collation-support" title="Permanent link">&para;</a></h3>
 <p>FraiseQL supports PostgreSQL collation for locale-aware text sorting in <code>orderBy</code> clauses.</p>
 <p><strong>Global Default Collation</strong>:</p>

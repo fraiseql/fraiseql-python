@@ -17,7 +17,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -47,7 +47,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4852,6 +4852,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Ordering">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows-without-a-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rows Without a Value
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5439,6 +5456,55 @@ sorts first.</p>
   view's sort on the JSONB document, register it with <code>order_by_columns=False</code>.
   <code>where</code> still compares the column, so <code>paginate()</code> cursors on such a view can
   skip or repeat rows when the two orders differ.</li>
+</ul>
+<h3 id="rows-without-a-value">Rows Without a Value<a class="headerlink" href="#rows-without-a-value" title="Permanent link">&para;</a></h3>
+<p>With <code>ASC</code> or <code>DESC</code>, the storage decides where rows without a value land:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Missing values on <code>ASC</code></th>
+<th>On <code>DESC</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JSONB, value stored as JSON <code>null</code></td>
+<td>first</td>
+<td>last</td>
+</tr>
+<tr>
+<td>JSONB, key absent</td>
+<td>last</td>
+<td>first</td>
+</tr>
+<tr>
+<td>JSONB <code>date</code> / <code>datetime</code>, or sorted with a collation</td>
+<td>last</td>
+<td>first</td>
+</tr>
+<tr>
+<td>Column of the view</td>
+<td>last</td>
+<td>first</td>
+</tr>
+</tbody>
+</table>
+<p>A direction with a placement puts them at one end whatever the storage:
+<code>ASC_NULLS_FIRST</code>, <code>ASC_NULLS_LAST</code>, <code>DESC_NULLS_FIRST</code> or <code>DESC_NULLS_LAST</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="k">await</span> <span class="n">db</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"v_user"</span><span class="p">,</span> <span class="n">order_by</span><span class="o">=</span><span class="p">[{</span><span class="s2">"last_login"</span><span class="p">:</span> <span class="s2">"DESC_NULLS_LAST"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"ASC"</span><span class="p">}])</span>
+</code></pre></div>
+<ul>
+<li>On a JSONB field, a placement sorts on <code>NULLIF(data -&gt; 'field', 'null'::jsonb)</code>, so
+  that a JSON <code>null</code> and an absent key land together. An index has to be on that
+  expression to serve the sort; one on <code>(data -&gt; 'field')</code> is not used:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">INDEX</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">tv_user</span><span class="w"> </span><span class="p">((</span><span class="k">NULLIF</span><span class="p">(</span><span class="k">data</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="s1">'score'</span><span class="p">,</span><span class="w"> </span><span class="s1">'null'</span><span class="p">::</span><span class="n">jsonb</span><span class="p">))</span><span class="w"> </span><span class="k">DESC</span><span class="w"> </span><span class="n">NULLS</span><span class="w"> </span><span class="k">LAST</span><span class="p">);</span>
+</code></pre></div>
+<ul>
+<li>A column of type <code>jsonb</code> keeps sorting its JSON <code>null</code>s as the lowest value. Select
+  <code>NULLIF(col, 'null'::jsonb)</code> in the view to have them placed too.</li>
+<li><code>paginate()</code> takes <code>ASC</code> or <code>DESC</code> only: its cursors can't continue past a NULL.</li>
 </ul>
 <h2 id="multi-tenancy">Multi-Tenancy<a class="headerlink" href="#multi-tenancy" title="Permanent link">&para;</a></h2>
 <p>Two mechanisms, usually combined:</p>

@@ -19,7 +19,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -49,7 +49,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -5020,7 +5020,8 @@
 <code>(field, direction)</code> tuples, an <code>OrderBySet</code>, or the GraphQL <code>orderBy</code> input; these
 read JSONB fields. It also takes a string of the view's column names,
 <code>"created_at DESC, id"</code>: each name (optionally qualified, <code>t.col</code>, or double-quoted for a
-mixed-case column) may be followed by <code>ASC</code>/<code>DESC</code> and <code>NULLS FIRST</code>/<code>NULLS LAST</code>. The
+mixed-case column) may be followed by <code>ASC</code>/<code>DESC</code> and <code>NULLS FIRST</code>/<code>NULLS LAST</code>
+(in this SQL spelling: <code>created_at DESC NULLS LAST</code>, not <code>DESC_NULLS_LAST</code>). The
 names are quoted into the SQL; any other string (an expression, a JSONB path such as
 <code>data-&gt;&gt;'name'</code>, a column position) raises <code>ValueError</code>.</p>
 <blockquote>
@@ -5059,8 +5060,8 @@ names are quoted into the SQL; any other string (an expression, a JSONB path suc
     <span class="k">return</span> <span class="k">await</span> <span class="n">db</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"v_user"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">page_size</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="n">offset</span><span class="p">)</span>
 
 <span class="c1"># With ordering: a list of {field: direction} dicts. ("created_at", "DESC")</span>
-<span class="c1"># tuples and bare field names (ascending) work too; a direction other than</span>
-<span class="c1"># ASC/DESC raises.</span>
+<span class="c1"># tuples and bare field names (ascending) work too. A direction may place rows</span>
+<span class="c1"># without a value ("DESC_NULLS_LAST"); one that can't be read raises.</span>
 <span class="nd">@fraiseql</span><span class="o">.</span><span class="n">query</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">recent_users</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">User</span><span class="p">]:</span>
     <span class="n">db</span> <span class="o">=</span> <span class="n">info</span><span class="o">.</span><span class="n">context</span><span class="p">[</span><span class="s2">"db"</span><span class="p">]</span>
@@ -5421,7 +5422,7 @@ your own resolver.</p>
 </tr>
 <tr>
 <td><code>order_direction</code></td>
-<td><code>"ASC"</code> or <code>"DESC"</code></td>
+<td><code>"ASC"</code> or <code>"DESC"</code>, without a null placement</td>
 </tr>
 <tr>
 <td><code>include_total</code></td>
