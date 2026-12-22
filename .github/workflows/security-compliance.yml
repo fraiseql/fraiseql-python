@@ -324,16 +324,21 @@ jobs:
     # pip-audit's own dependency tree does not become part of the surface it is
     # auditing.
     #
-    # No advisory is ignored. To ignore one, add `--ignore-vuln <ID>` below with a
-    # comment here saying why it does not apply and when to drop it. The last two
-    # (PYSEC-2026-3740, nltk; PYSEC-2026-4146, pyjwt) were dropped in 1.31.1: nltk
-    # 3.10.4 is patched and the advisory no longer covers pyjwt >= 2.14.
+    # To ignore an advisory, add `--ignore-vuln <ID>` below with a comment here
+    # saying why, and when to drop it.
+    #
+    # Ignored since 2026-12-22:
+    # - GHSA-rr9w-vmjp-9cg9 (medium), pillow <= 13.0.0, which the llamaindex, llm
+    #   and all extras bring in: ImageMath division can crash the process. Neither
+    #   FraiseQL nor llama-index uses ImageMath. The fix is due in pillow 13.1.0
+    #   (planned for 2027-01-02): raise the floor to it and drop this one then.
     - name: Audit Python dependencies
       run: |
         uv export --all-extras --no-emit-project \
           --format requirements-txt -o audit-requirements.txt
         uvx --from 'pip-audit>=2.10.1' pip-audit \
           --requirement audit-requirements.txt \
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9 \
           --format json --output audit-results.json
 
     # Only reached when pip-audit exits 0. Re-reads the report so a schema change

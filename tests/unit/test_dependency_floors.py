@@ -41,6 +41,10 @@ REQUIRED_FLOORS = {
     "filelock": ("4.2.1", "dev-only: the dev extra, and transitive via tox and virtualenv"),
     # The pip-audit gate on 1.31.1 (2026-11-05).
     "pypdf": ("6.21.4", "optional: declared by the llamaindex extra"),
+    # The pip-audit gate on 1.32.0 (2026-12-22): no orjson release fixes its
+    # advisories; these are the first versions that depend on meteorjson instead.
+    "langsmith": ("0.16.11", "optional: declared by the langchain extra"),
+    "langgraph-sdk": ("0.4.16", "optional: declared by the langchain extra, via langgraph"),
 }
 
 

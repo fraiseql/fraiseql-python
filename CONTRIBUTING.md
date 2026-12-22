@@ -73,7 +73,7 @@ default install stays lean:
 
 | Extra | Pulls in |
 |-------|----------|
-| `langchain` | langchain, langchain-community, langchain-core, langchain-text-splitters, langsmith |
+| `langchain` | langchain, langchain-community, langchain-core, langchain-text-splitters, langsmith, langgraph-sdk |
 | `llamaindex` | llama-index, llama-index-core, banks, pillow, pypdf |
 | `llm` | both of the above (convenience aggregate) |
 
