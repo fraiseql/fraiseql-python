@@ -11,9 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The `langchain`, `llm` and `all` extras no longer install `orjson`**, whose latest
   release (3.13.0) has unfixed advisories, one of them critical: GHSA-x24x-6cph-g679,
-  GHSA-8w9h-qcf8-jg86 and GHSA-xx49-6mph-j9xm. They now require `langsmith>=0.16.11` and
+  GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p and GHSA-xx49-6mph-j9xm. They now require `langsmith>=0.16.11` and
   `langgraph-sdk>=0.4.16`, which use `meteorjson`, a fork that fixes them. If you use one
   of these extras, upgrade both packages, and remove `orjson` if nothing else needs it.
+  `meteorjson` 3.13.0 has three medium advisories of its own, which `orjson` 3.13.0 shares
+  and no release fixes yet: GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m and
+  GHSA-qqhf-38q8-r27p.
 - Raised the `docutils` floor to `>=0.23.1`, resolving GHSA-c3cf-rq9c-2hg9 and
   GHSA-v94f-35v7-v735. It is only in the development and docs tooling.
 
