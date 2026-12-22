@@ -69,7 +69,8 @@ async def find(
 `(field, direction)` tuples, an `OrderBySet`, or the GraphQL `orderBy` input; these
 read JSONB fields. It also takes a string of the view's column names,
 `"created_at DESC, id"`: each name (optionally qualified, `t.col`, or double-quoted for a
-mixed-case column) may be followed by `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST`. The
+mixed-case column) may be followed by `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST`
+(in this SQL spelling: `created_at DESC NULLS LAST`, not `DESC_NULLS_LAST`). The
 names are quoted into the SQL; any other string (an expression, a JSONB path such as
 `data->>'name'`, a column position) raises `ValueError`.
 
@@ -117,8 +118,8 @@ async def paginated_users(info, page: int = 1, page_size: int = 20) -> list[User
     return await db.find("v_user", limit=page_size, offset=offset)
 
 # With ordering: a list of {field: direction} dicts. ("created_at", "DESC")
-# tuples and bare field names (ascending) work too; a direction other than
-# ASC/DESC raises.
+# tuples and bare field names (ascending) work too. A direction may place rows
+# without a value ("DESC_NULLS_LAST"); one that can't be read raises.
 @fraiseql.query
 async def recent_users(info, limit: int = 10) -> list[User]:
     db = info.context["db"]
@@ -385,7 +386,7 @@ async def paginate(
 | `last` / `before` | Rows before the `before` cursor. `first` and `last` can't both be given |
 | `filters` | A `where` filter (a dict or a WhereInput), for the page and the total |
 | `order_by` | The field rows are ordered by and cursors are made from; its values must be unique |
-| `order_direction` | `"ASC"` or `"DESC"` |
+| `order_direction` | `"ASC"` or `"DESC"`, without a null placement |
 | `include_total` | Count the rows `filters` matches (one `count()` query) |
 | `info` | GraphQL resolve info, passed to `find()` |
 | `**kwargs` | Passed to `find()` and `count()`, e.g. `mandatory_filters` |

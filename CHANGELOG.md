@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrading
+
+- **`OrderDirection` has four more values** (#631), so the schema of every app with an
+  `orderBy` changes: update SDL snapshots. Clients can send the new values at once. A
+  resolver that reads a direction itself (`"DESC" if d == "DESC" else "ASC"`) has to
+  handle them; one that passes `order_by` to `db.find` has nothing to do.
+
+### Added
+
+- **`orderBy` can say where rows without a value go** (#631): `ASC_NULLS_FIRST`,
+  `ASC_NULLS_LAST`, `DESC_NULLS_FIRST` and `DESC_NULLS_LAST`. `ASC` and `DESC` leave it
+  to the storage: on `DESC`, a JSON `null` sorted last but an absent key, a date or a
+  column's NULL first. With a placement they all land at the requested end; on a JSONB
+  field the sort key is then `NULLIF(data -> 'field', 'null'::jsonb)`. The SQL of `ASC`
+  and `DESC` is unchanged. A column of type `jsonb` still sorts its JSON `null`s as the
+  lowest value.
+
+### Changed
+
+- **A direction that can't be read raises on every path** (#631). `OrderBy` and
+  `build_sql_query` put a direction string from Python code into the SQL as written; `""`
+  and `"NULLS LAST"` rendered, and now raise `ValueError`. `OrderBy("f", "DESC NULLS LAST")`
+  still works, but on a JSONB field it now sorts JSON `null`s with absent keys.
+- **`CQRSRepository.paginate` refuses an `order_direction` other than `ASC` or `DESC`**, as
+  `FraiseQLRepository.paginate` does. Anything else compared cursors as `DESC` but sorted
+  `ASC`, which gave wrong pages.
+
 ### Security
 
 - **The `langchain`, `llm` and `all` extras no longer install `orjson`**, whose latest
