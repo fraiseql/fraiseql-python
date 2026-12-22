@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-12-22
+
+### Upgrading
+
+- **`OrderDirection` has four more values** (#631), so the schema of every app with an
+  `orderBy` changes: update SDL snapshots. Clients can send the new values at once. A
+  resolver that reads a direction itself (`"DESC" if d == "DESC" else "ASC"`) has to
+  handle them; one that passes `order_by` to `db.find` has nothing to do.
+
+### Added
+
+- **`orderBy` can say where rows without a value go** (#631): `ASC_NULLS_FIRST`,
+  `ASC_NULLS_LAST`, `DESC_NULLS_FIRST` and `DESC_NULLS_LAST`. `ASC` and `DESC` leave it
+  to the storage: on `DESC`, a JSON `null` sorted last but an absent key, a date or a
+  column's NULL first. With a placement they all land at the requested end; on a JSONB
+  field the sort key is then `NULLIF(data -> 'field', 'null'::jsonb)`. The SQL of `ASC`
+  and `DESC` is unchanged. A column of type `jsonb` still sorts its JSON `null`s as the
+  lowest value.
+
+### Changed
+
+- **`OrderBy` and `build_sql_query` raise on a direction that can't be read** (#631), as
+  `db.find` already did for dicts and tuples. They put a direction string from Python
+  code into the SQL as written; `""` and `"NULLS LAST"` rendered, and now raise
+  `ValueError`. `OrderBy("f", "DESC NULLS LAST")` still works, but on a JSONB field it now
+  sorts JSON `null`s with absent keys.
+- **`CQRSRepository.paginate` refuses an `order_direction` other than `ASC` or `DESC`**, as
+  `FraiseQLRepository.paginate` does. Anything else compared cursors as `DESC` but sorted
+  `ASC`, which gave wrong pages. `CQRSRepository.list_entities` refuses one too, instead
+  of returning the rows unsorted.
+
+### Security
+
+- **The `langchain`, `llm` and `all` extras no longer install `orjson`**, whose latest
+  release (3.13.0) has unfixed advisories, one of them critical: GHSA-x24x-6cph-g679,
+  GHSA-8w9h-qcf8-jg86, GHSA-gxwc-9pfr-x84p and GHSA-xx49-6mph-j9xm. They now require `langsmith>=0.16.11` and
+  `langgraph-sdk>=0.4.16`, which use `meteorjson`, a fork that fixes them. If you use one
+  of these extras, upgrade both packages, and remove `orjson` if nothing else needs it.
+  `meteorjson` 3.13.0 has three medium advisories of its own, which `orjson` 3.13.0 shares
+  and no release fixes yet: GHSA-qrww-563p-hxwh, GHSA-42ff-wvjr-wm4m and
+  GHSA-qqhf-38q8-r27p.
+- Raised the `docutils` floor to `>=0.23.1`, resolving GHSA-c3cf-rq9c-2hg9 and
+  GHSA-v94f-35v7-v735. It is only in the development and docs tooling.
+
 ## [1.32.0] - 2026-12-06
 
 ### Upgrading

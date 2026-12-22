@@ -613,6 +613,8 @@ def build_sql_query(
         query_parts.append(SQL(", ").join(group_by_parts))
 
     if order_by:
+        from fraiseql.sql.order_by_generator import direction_to_sql
+
         order_by_parts = []
         # Safety net: convert OrderBy to tuples if needed
         order_by_tuples = _convert_order_by_to_tuples(order_by)
@@ -641,12 +643,7 @@ def build_sql_query(
                     expr = SQL("{}->{}").format(expr, part)
                 expr = SQL("{}->>{}").format(expr, sql.Literal(path_parts[-1]))
 
-            # Add direction (ASC/DESC) - handle both strings and OrderDirection enums
-            if hasattr(direction, "value"):
-                direction_str = direction.value.upper()
-            else:
-                direction_str = str(direction).upper()
-            order_expr = expr + SQL(" ") + SQL(direction_str)
+            order_expr = expr + SQL(" ") + direction_to_sql(direction)
             order_by_parts.append(order_expr)
 
         query_parts.append(SQL(" ORDER BY "))

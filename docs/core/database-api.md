@@ -452,6 +452,36 @@ sorts first.
   `where` still compares the column, so `paginate()` cursors on such a view can
   skip or repeat rows when the two orders differ.
 
+### Rows Without a Value
+
+With `ASC` or `DESC`, the storage decides where rows without a value land:
+
+| Field | Missing values on `ASC` | On `DESC` |
+|-------|-------------------------|-----------|
+| JSONB, value stored as JSON `null` | first | last |
+| JSONB, key absent | last | first |
+| JSONB `date` / `datetime`, or sorted with a collation | last | first |
+| Column of the view | last | first |
+
+A direction with a placement puts them at one end whatever the storage:
+`ASC_NULLS_FIRST`, `ASC_NULLS_LAST`, `DESC_NULLS_FIRST` or `DESC_NULLS_LAST`.
+
+```python
+await db.find("v_user", order_by=[{"last_login": "DESC_NULLS_LAST"}, {"id": "ASC"}])
+```
+
+- On a JSONB field, a placement sorts on `NULLIF(data -> 'field', 'null'::jsonb)`, so
+  that a JSON `null` and an absent key land together. An index has to be on that
+  expression to serve the sort; one on `(data -> 'field')` is not used:
+
+  ```sql
+  CREATE INDEX ON tv_user ((NULLIF(data -> 'score', 'null'::jsonb)) DESC NULLS LAST);
+  ```
+
+- A column of type `jsonb` keeps sorting its JSON `null`s as the lowest value. Select
+  `NULLIF(col, 'null'::jsonb)` in the view to have them placed too.
+- `paginate()` takes `ASC` or `DESC` only: its cursors can't continue past a NULL.
+
 ## Multi-Tenancy
 
 Two mechanisms, usually combined:

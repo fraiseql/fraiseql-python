@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 
 from fraiseql.cqrs.repository import CQRSRepository
+from fraiseql.sql.order_by_generator import OrderBy, OrderBySet
 
 
 # Mock cursor context manager
@@ -491,6 +492,26 @@ class TestUtilityMethods:
         await repository.list_entities(User, order_by=[("created_at", "DESC"), ("name", "ASC")])
 
         mock_cursor.execute.assert_called_once()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("direction", ["DESC_NULLS_LAST", "asc nulls first", "sideways"])
+    @pytest.mark.parametrize("shape", ["tuples", "dict", "order-by-set"])
+    async def test_list_entities_refuses_a_direction_it_cannot_apply(
+        self, repository: CQRSRepository, mock_cursor: AsyncMock, shape: str, direction: str
+    ) -> None:
+        """It would return the rows unsorted, without an error."""
+
+        class User:
+            pass
+
+        order_by = {
+            "tuples": [("name", "ASC"), ("age", direction)],
+            "dict": {"age": direction},
+            "order-by-set": OrderBySet([OrderBy("age", direction)]),
+        }[shape]
+        with pytest.raises(ValueError, match="direction"):
+            await repository.list_entities(User, order_by=order_by)
+        mock_cursor.execute.assert_not_called()
 
     def test_get_view_name(self, repository: CQRSRepository) -> None:
         """_get_view_name converts class name to view name."""

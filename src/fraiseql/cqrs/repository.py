@@ -702,12 +702,16 @@ class CQRSRepository:
         Args:
             entity_class: Entity class to determine view name
             where: Optional WHERE conditions
-            order_by: Optional ordering as list of (field, direction) tuples
+            order_by: Optional ordering as list of (field, direction) tuples,
+                the direction ``ASC`` or ``DESC``
             limit: Maximum number of results
             offset: Number of results to skip
 
         Returns:
             List of entity dictionaries
+
+        Raises:
+            ValueError: A direction is neither ``ASC`` nor ``DESC``.
         """
         view_name = self._get_view_name(entity_class)
 
@@ -717,8 +721,16 @@ class CQRSRepository:
             # First, ensure we have tuples regardless of input format
             order_by_tuples = self._convert_order_by_to_tuples(order_by)
             if order_by_tuples:
+                from fraiseql.sql.order_by_generator import _normalize_order_direction
+
                 parts = []
                 for field, direction in order_by_tuples:
+                    if _normalize_order_direction(direction).nulls is not None:
+                        msg = (
+                            f"order_by: list_entities takes the direction ASC or DESC, "
+                            f"without a null placement, not {direction!r}"
+                        )
+                        raise ValueError(msg)
                     parts.append(f"{field} {direction}")
                 order_by_str = ", ".join(parts)
 
