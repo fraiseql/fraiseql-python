@@ -26,13 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **A direction that can't be read raises on every path** (#631). `OrderBy` and
-  `build_sql_query` put a direction string from Python code into the SQL as written; `""`
-  and `"NULLS LAST"` rendered, and now raise `ValueError`. `OrderBy("f", "DESC NULLS LAST")`
-  still works, but on a JSONB field it now sorts JSON `null`s with absent keys.
+- **`OrderBy` and `build_sql_query` raise on a direction that can't be read** (#631), as
+  `db.find` already did for dicts and tuples. They put a direction string from Python
+  code into the SQL as written; `""` and `"NULLS LAST"` rendered, and now raise
+  `ValueError`. `OrderBy("f", "DESC NULLS LAST")` still works, but on a JSONB field it now
+  sorts JSON `null`s with absent keys.
 - **`CQRSRepository.paginate` refuses an `order_direction` other than `ASC` or `DESC`**, as
   `FraiseQLRepository.paginate` does. Anything else compared cursors as `DESC` but sorted
-  `ASC`, which gave wrong pages.
+  `ASC`, which gave wrong pages. `CQRSRepository.list_entities` refuses one too, instead
+  of returning the rows unsorted.
 
 ### Security
 
