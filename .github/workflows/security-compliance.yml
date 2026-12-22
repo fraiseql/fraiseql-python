@@ -324,16 +324,36 @@ jobs:
     # pip-audit's own dependency tree does not become part of the surface it is
     # auditing.
     #
-    # No advisory is ignored. To ignore one, add `--ignore-vuln <ID>` below with a
-    # comment here saying why it does not apply and when to drop it. The last two
-    # (PYSEC-2026-3740, nltk; PYSEC-2026-4146, pyjwt) were dropped in 1.31.1: nltk
-    # 3.10.4 is patched and the advisory no longer covers pyjwt >= 2.14.
+    # To ignore an advisory, add `--ignore-vuln <ID>` below with a comment here
+    # saying why, and when to drop it.
+    #
+    # Ignored since 2026-12-22 because no release fixes them. Drop each one, and
+    # raise the floor in pyproject.toml, as soon as a fixed version is out.
+    #
+    # orjson (<= 3.13.0) is not a dependency of FraiseQL itself. The langchain, llm
+    # and all extras bring it in, through langsmith and langgraph-sdk.
+    # - GHSA-x24x-6cph-g679 (critical): dumps() can write past its buffer on nested
+    #   arrays. THIS ONE IS REACHABLE: with LangSmith tracing on (off by default),
+    #   langsmith serialises the traced inputs and outputs with it.
+    # - GHSA-8w9h-qcf8-jg86 (high): loads() can return the wrong key on a crafted
+    #   hash collision. langsmith reads back its own traces with it, and
+    #   langgraph-sdk the responses of a LangGraph server.
+    # - GHSA-xx49-6mph-j9xm (medium): loads() of a released memoryview. Neither
+    #   package passes it a memoryview.
+    #
+    # pillow (<= 13.0.0) comes with the llamaindex, llm and all extras.
+    # - GHSA-rr9w-vmjp-9cg9 (medium): ImageMath division can crash the process.
+    #   Neither FraiseQL nor llama-index uses ImageMath.
     - name: Audit Python dependencies
       run: |
         uv export --all-extras --no-emit-project \
           --format requirements-txt -o audit-requirements.txt
         uvx --from 'pip-audit>=2.10.1' pip-audit \
           --requirement audit-requirements.txt \
+          --ignore-vuln GHSA-x24x-6cph-g679 \
+          --ignore-vuln GHSA-8w9h-qcf8-jg86 \
+          --ignore-vuln GHSA-xx49-6mph-j9xm \
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9 \
           --format json --output audit-results.json
 
     # Only reached when pip-audit exits 0. Re-reads the report so a schema change
