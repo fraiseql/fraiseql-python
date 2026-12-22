@@ -9,13 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **`orjson` has a critical advisory without a fix** (GHSA-x24x-6cph-g679, up to 3.13.0):
-  serializing nested arrays can write past a buffer. FraiseQL does not depend on it, but
-  the `langchain`, `llm` and `all` extras install it through `langsmith`, which serializes
-  traced inputs and outputs with it. If you use one of these extras, keep LangSmith
-  tracing off (the default) where inputs are untrusted, until `orjson` is fixed. The
-  dependency audit ignores this advisory, two others on `orjson` (GHSA-8w9h-qcf8-jg86,
-  GHSA-xx49-6mph-j9xm) and one on `pillow` (GHSA-rr9w-vmjp-9cg9) until then.
+- **The `langchain`, `llm` and `all` extras no longer install `orjson`**, whose latest
+  release (3.13.0) has unfixed advisories, one of them critical: GHSA-x24x-6cph-g679,
+  GHSA-8w9h-qcf8-jg86 and GHSA-xx49-6mph-j9xm. They now require `langsmith>=0.16.11` and
+  `langgraph-sdk>=0.4.16`, which use `meteorjson`, a fork that fixes them. If you use one
+  of these extras, upgrade both packages, and remove `orjson` if nothing else needs it.
 - Raised the `docutils` floor to `>=0.23.1`, resolving GHSA-c3cf-rq9c-2hg9 and
   GHSA-v94f-35v7-v735. It is only in the development and docs tooling.
 
