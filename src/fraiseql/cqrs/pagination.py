@@ -62,12 +62,19 @@ class PaginationParams:
             msg = "'last' must be non-negative"
             raise ValueError(msg)
 
+        # The cursor compares with < or >, which cannot continue past a NULL, so a
+        # direction with a null placement is refused too.
+        direction = order_direction.upper()
+        if direction not in ("ASC", "DESC"):
+            msg = "order_direction must be 'ASC' or 'DESC'"
+            raise ValueError(msg)
+
         self.first = first
         self.after = after
         self.last = last
         self.before = before
         self.order_by = order_by
-        self.order_direction = order_direction.upper()
+        self.order_direction = direction
 
         # Determine pagination direction
         self.is_forward = first is not None or (first is None and last is None)

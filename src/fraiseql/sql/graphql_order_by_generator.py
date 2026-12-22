@@ -17,6 +17,7 @@ from fraiseql.sql.order_by_generator import (
     OrderBy,
     OrderBySet,
     OrderDirection,
+    _normalize_order_direction,
 )
 from fraiseql.types.scalars.vector import is_float_vector_type
 
@@ -72,7 +73,8 @@ class OrderByItem:
 
     Attributes:
         field: Field name to sort by
-        direction: Sort direction (ASC or DESC)
+        direction: Sort direction (ASC or DESC, optionally with a null placement:
+                   ``DESC_NULLS_LAST``)
         collation: Optional PostgreSQL collation for text sorting
                    - Explicit value: Use this collation
                    - None: Use global default (if configured)
@@ -111,29 +113,6 @@ def _is_fraiseql_type(field_type: type) -> bool:
         return False
 
     return hasattr(field_type, "__fraiseql_definition__")
-
-
-def _normalize_order_direction(direction: Any) -> OrderDirection:
-    """Convert a direction (``OrderDirection``, enum-like, or string) to ``OrderDirection``.
-
-    ``"asc"`` / ``"desc"`` in any case, or an enum whose value is one of them.
-    Anything else raises: it used to read as DESC (any string but "ASC", any
-    enum value but "asc") or ASC (anything else), which sorted the rows the
-    wrong way without a word.
-
-    Raises:
-        ValueError: The direction is not ASC or DESC.
-    """
-    if isinstance(direction, OrderDirection):
-        return direction
-    raw = direction.value if hasattr(direction, "value") else direction  # Enum-like
-    if isinstance(raw, str):
-        if raw.upper() == "ASC":
-            return OrderDirection.ASC
-        if raw.upper() == "DESC":
-            return OrderDirection.DESC
-    msg = f"order_by: cannot read a sort direction from {direction!r}; use 'ASC' or 'DESC'"
-    raise ValueError(msg)
 
 
 def _order_by_item_from_sequence(item: tuple | str) -> OrderBy:

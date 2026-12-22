@@ -73,9 +73,9 @@ class TestUnreadableItems:
 
 
 class TestDirectionStrings:
-    @pytest.mark.parametrize("direction", ["ascending", "up", "DESC NULLS LAST", ""])
+    @pytest.mark.parametrize("direction", ["ascending", "up", "DESC NULLS", ""])
     def test_unreadable_direction_in_a_dict_raises(self, direction: str) -> None:
-        """Anything but asc/desc used to read as DESC."""
+        """Anything but ASC used to read as DESC."""
         with pytest.raises(ValueError, match="direction"):
             _convert_order_by_input_to_sql({"name": direction})
 

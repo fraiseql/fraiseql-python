@@ -233,6 +233,33 @@ Some types are excluded from `orderBy` auto-wiring:
 - Types with vector/embedding fields (e.g., `list[float]` fields named `embedding`, `vector`, etc.)
 - These types use `VectorOrderBy` which requires special distance-based ordering
 
+### Rows Without a Value
+
+With `ASC` or `DESC`, where rows without a value land
+[depends on how the field is stored](database-api.md#rows-without-a-value). To choose,
+add the placement to the direction:
+
+| Direction | Order |
+|-----------|-------|
+| `ASC_NULLS_FIRST` | Missing values, then ascending |
+| `ASC_NULLS_LAST` | Ascending, then missing values |
+| `DESC_NULLS_FIRST` | Missing values, then descending |
+| `DESC_NULLS_LAST` | Descending, then missing values |
+
+Most recent first, with the users who never logged in at the end:
+
+```graphql
+query {
+  users(orderBy: [{ lastLogin: DESC_NULLS_LAST }, { id: ASC }]) {
+    id
+    lastLogin
+  }
+}
+```
+
+Rows without a value are equal to each other, so add a second key when their order
+matters.
+
 ### Collation Support
 
 FraiseQL supports PostgreSQL collation for locale-aware text sorting in `orderBy` clauses.
