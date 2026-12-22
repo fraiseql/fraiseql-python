@@ -135,6 +135,18 @@ def _normalize_order_direction(direction: Any) -> OrderDirection:
     raise ValueError(msg)
 
 
+def direction_to_sql(direction: Any) -> sql.SQL:
+    """Render a sort direction: ``ASC``, ``DESC NULLS LAST``...
+
+    The one place a direction becomes SQL. It is parsed first, so a string that
+    is not a direction raises ``ValueError`` and never reaches the statement.
+    """
+    parsed = _normalize_order_direction(direction)
+    if parsed.nulls is None:
+        return sql.SQL(parsed.base)
+    return sql.SQL(f"{parsed.base} NULLS {parsed.nulls}")
+
+
 @dataclass(frozen=True)
 class OrderBy:
     """Single ORDER BY clause with JSONB type preservation and collation support.
@@ -160,10 +172,15 @@ class OrderBy:
     makes an explicit JSON ``null`` sort with an absent key (both become SQL
     NULL) rather than ahead of every string, as ``->`` does.
 
+    A direction may place missing values (``DESC_NULLS_LAST``). A JSON ``null``
+    and an absent key then sort together at that end. A flat column of type
+    ``jsonb`` is the exception: its JSON nulls keep sorting as values, since the
+    column's type is not known here.
+
     Attributes:
         field: The field name or nested path (e.g., 'amount' or 'profile.age')
                For vector distance: 'embedding.cosine_distance'
-        direction: Sort direction ('asc' or 'desc')
+        direction: Sort direction, an ``OrderDirection`` or its name or value
         value: Optional value for vector distance operations (list[float], or
                a ``VectorDistanceInput`` with a ``dense`` vector)
         collation: Optional PostgreSQL collation for text sorting (str)
@@ -176,6 +193,8 @@ class OrderBy:
         OrderBy('amount') -> "data -> 'amount' ASC"
         OrderBy('name', collation='fr_FR.utf8') -> "(data ->> 'name') COLLATE "fr_FR.utf8" ASC"
         OrderBy('profile.age', 'desc') -> "data -> 'profile' -> 'age' DESC"
+        OrderBy('amount', 'desc_nulls_last') ->
+            "NULLIF(data -> 'amount', 'null'::jsonb) DESC NULLS LAST"
         OrderBy('embedding.cosine_distance', 'asc', [0.1, 0.2, 0.3]) ->
             "(data -> 'embedding') <=> '[0.1,0.2,0.3]'::vector ASC"
     """
@@ -203,12 +222,7 @@ class OrderBy:
 
     def _direction_sql(self) -> sql.SQL:
         """Render the sort direction, accepting either the enum or a bare string."""
-        direction_str = (
-            self.direction.value.upper()
-            if isinstance(self.direction, OrderDirection)
-            else str(self.direction).upper()
-        )
-        return sql.SQL(direction_str)
+        return direction_to_sql(self.direction)
 
     def _flat_column(
         self,
@@ -314,6 +328,10 @@ class OrderBy:
 
         if self.collation is not None:
             data_expr = sql.SQL("({})").format(data_expr)
+        elif _normalize_order_direction(self.direction).nulls is not None:
+            # A JSON null is a jsonb value, below every other one: only as SQL
+            # NULL does it sort with an absent key, where NULLS FIRST/LAST says.
+            data_expr = sql.SQL("NULLIF({}, 'null'::jsonb)").format(data_expr)
 
         return self._collated(data_expr) + sql.SQL(" ") + self._direction_sql()
 
@@ -399,12 +417,7 @@ class OrderBy:
         # Build SQL: ({table_ref}."field") <operator> 'literal'::type ASC
         # or, where pg_operator_sql is None: func({table_ref}."field", 'literal'::type) ASC
 
-        # Handle both OrderDirection enum and string directions
-        if isinstance(self.direction, OrderDirection):
-            direction_str = "ASC" if self.direction == OrderDirection.ASC else "DESC"
-        else:
-            direction_str = str(self.direction).upper()
-        direction_sql = sql.SQL(direction_str)
+        direction_sql = self._direction_sql()
         column = (column_mapping or {}).get(field_name, field_name)
         if table_ref == "t":
             column_sql = sql.Composed([sql.SQL("t."), sql.Identifier(column)])
