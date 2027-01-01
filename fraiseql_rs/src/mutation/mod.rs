@@ -202,155 +202,6 @@ pub fn build_mutation_response_selected(
         .map_err(|e| format!("Failed to serialize: {}", e))
 }
 
-#[cfg(test)]
-mod integration_tests {
-    use super::*;
-
-    #[test]
-    fn test_selection_document_needs_format_2() {
-        assert!(parse_selection_document(Some(r#"{"format": 2, "success": null}"#)).is_ok());
-        for document in [
-            None,
-            Some(r#"{"fields": ["id"]}"#),
-            Some(r#"{"format": 3}"#),
-        ] {
-            let error = parse_selection_document(document).unwrap_err();
-            assert!(error.contains("selection document of format 2"), "{error}");
-        }
-    }
-
-    #[test]
-    fn test_selected_response_is_keyed_and_projected() {
-        let result = r#"{"status": "success", "message": "ok", "entity_id": "1",
-            "entity_type": "User", "entity": {"id": "1", "first_name": "A"},
-            "updated_fields": null, "cascade": null, "metadata": null}"#;
-        let document = serde_json::json!({"format": 2, "error": null, "success": {"fields": [
-            {"name": "user", "alias": "u", "selections": {"fields": [
-                {"name": "firstName", "alias": "firstName"}]}}]}});
-
-        let bytes = build_mutation_response_selected(
-            result,
-            "m",
-            "CreateUserSuccess",
-            "CreateUserError",
-            Some("user"),
-            None,
-            None,
-            true,
-            &document,
-        )
-        .unwrap();
-
-        let response: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(
-            response,
-            serde_json::json!({"data": {"m": {"__typename": "CreateUserSuccess",
-                "u": {"__typename": "User", "firstName": "A"}}}})
-        );
-    }
-
-    #[test]
-    fn test_typename_where_selected_holds_the_selected_fields_only() {
-        let result = r#"{"status": "success", "message": "ok", "entity_id": "1",
-            "entity_type": "User", "entity": {"id": "1", "first_name": "A"},
-            "updated_fields": null, "cascade": null, "metadata": null}"#;
-        let document = serde_json::json!({"format": 2, "typename": "selected", "error": null,
-            "success": {"__type": "CreateUserSuccess", "fields": [
-                {"name": "user", "alias": "u", "selections": {"fields": [
-                    {"name": "__typename", "alias": "kind"},
-                    {"name": "firstName", "alias": "firstName"}]}},
-                {"name": "message", "alias": "message"}]}});
-
-        let bytes = build_mutation_response_selected(
-            result,
-            "m",
-            "CreateUserSuccess",
-            "CreateUserError",
-            Some("user"),
-            None,
-            None,
-            true,
-            &document,
-        )
-        .unwrap();
-
-        let response: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(
-            response,
-            serde_json::json!({"data": {"m": {"u": {"kind": "User", "firstName": "A"},
-                "message": "ok"}}})
-        );
-        assert_eq!(
-            response_type_name(result, "CreateUserSuccess", "CreateUserError", None),
-            Ok("CreateUserSuccess")
-        );
-        let failed = r#"{"status": "failed:validation", "message": "no", "entity_id": null,
-            "entity_type": null, "entity": null, "updated_fields": null, "cascade": null,
-            "metadata": null}"#;
-        assert_eq!(
-            response_type_name(failed, "CreateUserSuccess", "CreateUserError", None),
-            Ok("CreateUserError")
-        );
-    }
-
-    #[test]
-    fn test_end_to_end_simple() {
-        let json = r#"{"id": "123", "name": "John"}"#;
-        let result = build_mutation_response(
-            json,
-            "createUser",
-            "CreateUserSuccess",
-            "CreateUserError",
-            Some("user"),
-            Some("User"),
-            None,
-            true,
-            None,
-            None,
-            None, // entity_selections
-        )
-        .unwrap();
-
-        let response: serde_json::Value = serde_json::from_slice(&result).unwrap();
-        assert_eq!(response["data"]["createUser"]["__typename"], "CreateUserSuccess");
-        assert_eq!(response["data"]["createUser"]["user"]["__typename"], "User");
-    }
-
-    #[test]
-    fn test_end_to_end_cascade() {
-        let json = r#"{
-            "status": "created",
-            "message": "Success",
-            "entity_type": "User",
-            "entity": {"id": "123"},
-            "cascade": {"updated": []}
-        }"#;
-
-        let result = build_mutation_response(
-            json,
-            "createUser",
-            "CreateUserSuccess",
-            "CreateUserError",
-            Some("user"),
-            Some("User"),
-            Some(r#"{"fields": ["updated"]}"#),
-            true,
-            None,
-            None,
-            None, // entity_selections
-        )
-        .unwrap();
-
-        let response: serde_json::Value = serde_json::from_slice(&result).unwrap();
-        let mutation_result = &response["data"]["createUser"];
-
-        // CASCADE at success level
-        assert!(mutation_result["cascade"].is_object());
-        // NOT in entity
-        assert!(mutation_result["user"]["cascade"].is_null());
-    }
-}
-
 /// Mutation result status classification
 #[derive(Debug, Clone, PartialEq)]
 pub enum MutationStatus {
@@ -636,5 +487,154 @@ impl MutationResult {
     /// Get errors array from metadata
     pub fn errors(&self) -> Option<&Vec<Value>> {
         self.metadata.as_ref().and_then(|m| m.get("errors")).and_then(|e| e.as_array())
+    }
+}
+
+#[cfg(test)]
+mod integration_tests {
+    use super::*;
+
+    #[test]
+    fn test_selection_document_needs_format_2() {
+        assert!(parse_selection_document(Some(r#"{"format": 2, "success": null}"#)).is_ok());
+        for document in [
+            None,
+            Some(r#"{"fields": ["id"]}"#),
+            Some(r#"{"format": 3}"#),
+        ] {
+            let error = parse_selection_document(document).unwrap_err();
+            assert!(error.contains("selection document of format 2"), "{error}");
+        }
+    }
+
+    #[test]
+    fn test_selected_response_is_keyed_and_projected() {
+        let result = r#"{"status": "success", "message": "ok", "entity_id": "1",
+            "entity_type": "User", "entity": {"id": "1", "first_name": "A"},
+            "updated_fields": null, "cascade": null, "metadata": null}"#;
+        let document = serde_json::json!({"format": 2, "error": null, "success": {"fields": [
+            {"name": "user", "alias": "u", "selections": {"fields": [
+                {"name": "firstName", "alias": "firstName"}]}}]}});
+
+        let bytes = build_mutation_response_selected(
+            result,
+            "m",
+            "CreateUserSuccess",
+            "CreateUserError",
+            Some("user"),
+            None,
+            None,
+            true,
+            &document,
+        )
+        .unwrap();
+
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            response,
+            serde_json::json!({"data": {"m": {"__typename": "CreateUserSuccess",
+                "u": {"__typename": "User", "firstName": "A"}}}})
+        );
+    }
+
+    #[test]
+    fn test_typename_where_selected_holds_the_selected_fields_only() {
+        let result = r#"{"status": "success", "message": "ok", "entity_id": "1",
+            "entity_type": "User", "entity": {"id": "1", "first_name": "A"},
+            "updated_fields": null, "cascade": null, "metadata": null}"#;
+        let document = serde_json::json!({"format": 2, "typename": "selected", "error": null,
+            "success": {"__type": "CreateUserSuccess", "fields": [
+                {"name": "user", "alias": "u", "selections": {"fields": [
+                    {"name": "__typename", "alias": "kind"},
+                    {"name": "firstName", "alias": "firstName"}]}},
+                {"name": "message", "alias": "message"}]}});
+
+        let bytes = build_mutation_response_selected(
+            result,
+            "m",
+            "CreateUserSuccess",
+            "CreateUserError",
+            Some("user"),
+            None,
+            None,
+            true,
+            &document,
+        )
+        .unwrap();
+
+        let response: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            response,
+            serde_json::json!({"data": {"m": {"u": {"kind": "User", "firstName": "A"},
+                "message": "ok"}}})
+        );
+        assert_eq!(
+            response_type_name(result, "CreateUserSuccess", "CreateUserError", None),
+            Ok("CreateUserSuccess")
+        );
+        let failed = r#"{"status": "failed:validation", "message": "no", "entity_id": null,
+            "entity_type": null, "entity": null, "updated_fields": null, "cascade": null,
+            "metadata": null}"#;
+        assert_eq!(
+            response_type_name(failed, "CreateUserSuccess", "CreateUserError", None),
+            Ok("CreateUserError")
+        );
+    }
+
+    #[test]
+    fn test_end_to_end_simple() {
+        let json = r#"{"id": "123", "name": "John"}"#;
+        let result = build_mutation_response(
+            json,
+            "createUser",
+            "CreateUserSuccess",
+            "CreateUserError",
+            Some("user"),
+            Some("User"),
+            None,
+            true,
+            None,
+            None,
+            None, // entity_selections
+        )
+        .unwrap();
+
+        let response: serde_json::Value = serde_json::from_slice(&result).unwrap();
+        assert_eq!(response["data"]["createUser"]["__typename"], "CreateUserSuccess");
+        assert_eq!(response["data"]["createUser"]["user"]["__typename"], "User");
+    }
+
+    #[test]
+    fn test_end_to_end_cascade() {
+        let json = r#"{
+            "status": "created",
+            "message": "Success",
+            "entity_type": "User",
+            "entity": {"id": "123"},
+            "cascade": {"updated": []}
+        }"#;
+
+        let result = build_mutation_response(
+            json,
+            "createUser",
+            "CreateUserSuccess",
+            "CreateUserError",
+            Some("user"),
+            Some("User"),
+            Some(r#"{"fields": ["updated"]}"#),
+            true,
+            None,
+            None,
+            None, // entity_selections
+        )
+        .unwrap();
+
+        let response: serde_json::Value = serde_json::from_slice(&result).unwrap();
+        let mutation_result = &response["data"]["createUser"];
+
+        // CASCADE at success level
+        assert!(mutation_result["cascade"].is_object());
+        // NOT in entity
+        assert!(mutation_result["user"]["cascade"].is_null());
     }
 }
