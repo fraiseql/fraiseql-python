@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **The `llamaindex`, `llm` and `all` extras require `pypdf>=7.2.0`**, resolving
+  GHSA-vxwm-8m4v-3m2w (high): a crafted PDF could use excessive memory.
+  `llama-index-readers-file` 0.8.0, which FraiseQL does not install, requires `pypdf<7`,
+  so it can't be installed next to these extras until it accepts `pypdf` 7.
+- Raised the `sqlparse` floor to `>=0.6.1`, resolving GHSA-xmww-55xg-h3vc. It is only in
+  the development tooling.
+
 ## [1.33.0] - 2026-12-22
 
 ### Upgrading
